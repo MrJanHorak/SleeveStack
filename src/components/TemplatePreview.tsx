@@ -19,6 +19,38 @@ const PLACEHOLDERS: [string, string][] = [
   ['#caffbf', '#2a9d8f'],
 ];
 
+/**
+ * SVG path for a stroke drawn like Konva's `Line` with `tension` (DrawingNode uses 0.35): a
+ * cardinal spline through the points, so waves and arcs look the same as on the canvas.
+ */
+function smoothPath(p: readonly number[], tension = 0.35): string {
+  const n = p.length / 2;
+  if (n < 3) return n === 2 ? `M${p[0]} ${p[1]} L${p[2]} ${p[3]}` : `M${p[0]} ${p[1]} l0.01 0`;
+  const pt = (i: number) => [p[2 * i], p[2 * i + 1]] as const;
+  // Control points either side of each interior point (Konva's getControlPoints).
+  const before: [number, number][] = [];
+  const after: [number, number][] = [];
+  for (let i = 1; i < n - 1; i++) {
+    const [x0, y0] = pt(i - 1);
+    const [x1, y1] = pt(i);
+    const [x2, y2] = pt(i + 1);
+    const d01 = Math.hypot(x1 - x0, y1 - y0);
+    const d12 = Math.hypot(x2 - x1, y2 - y1);
+    const fa = (tension * d01) / (d01 + d12 || 1);
+    const fb = (tension * d12) / (d01 + d12 || 1);
+    before[i] = [x1 - fa * (x2 - x0), y1 - fa * (y2 - y0)];
+    after[i] = [x1 + fb * (x2 - x0), y1 + fb * (y2 - y0)];
+  }
+  let d = `M${p[0]} ${p[1]}`;
+  for (let i = 0; i < n - 1; i++) {
+    const [c1x, c1y] = i === 0 ? pt(0) : after[i];
+    const [c2x, c2y] = i + 1 === n - 1 ? pt(n - 1) : before[i + 1];
+    const [x, y] = pt(i + 1);
+    d += ` C${c1x} ${c1y} ${c2x} ${c2y} ${x} ${y}`;
+  }
+  return d;
+}
+
 function weight(t: TextLayer) {
   return t.fontStyle.includes('bold') ? 800 : 400;
 }
@@ -58,7 +90,7 @@ function LayerSvg({ l }: { l: Layer }) {
     return (
       <g opacity={l.opacity}>
         {l.strokes.map((s, i) => (
-          <polyline key={i} points={s.points.join(' ')} fill="none" stroke={s.color} strokeWidth={s.width} strokeOpacity={s.opacity} strokeLinecap="round" strokeLinejoin="round" />
+          <path key={i} d={smoothPath(s.points)} fill="none" stroke={s.color} strokeWidth={s.width} strokeOpacity={s.opacity} strokeLinecap="round" strokeLinejoin="round" />
         ))}
       </g>
     );

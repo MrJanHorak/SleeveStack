@@ -27,10 +27,11 @@ shortcut and touch gesture, and where your data lives.
 - **Text:** double-click to edit on the canvas. Size presets, letter spacing, line height,
   pill or strip backings and shadow. Fonts (including a handwritten style) are the ones already
   on your computer, so nothing is downloaded.
-- **Templates (new):** 20 complete designs in four groups:
+- **Templates (new):** 34 complete designs in five groups:
   - *Photo & film:* Polaroid, Polaroid Pile, Film Strip, Film Roll, Contact Sheet, Slide, Moodboard
   - *Bold type:* Big Type, Duotone, Magazine, Minimal, Retro Sunset
-  - *Music:* Mixtape, Vinyl
+  - *Music:* Mixtape, Neon Tape, J-Card, Vinyl, Record Sleeve, Picture Disc
+  - *Genres:* Hip-Hop, Punk Zine, Lo-fi, Synthwave, Jazz, Metal, Country, Pop, Techno, Classical
   - *Occasions:* Birthday, Wedding, Holiday, Halloween, New Year's Eve, Year in Review
 
   Applying one keeps your photos (they drop into the template's frames), carries your title
@@ -55,7 +56,9 @@ shortcut and touch gesture, and where your data lives.
   layers. Hold Alt to drag freely.
 - **Undo/redo** for every change (Ctrl+Z / Ctrl+Shift+Z).
 
-![The template gallery: 20 designs grouped into Photo & film, Bold type, Music and Occasions](docs/screenshots/templates.jpg)
+![The template gallery's Music tab: Mixtape, Vinyl, Neon Tape, J-Card, Record Sleeve and Picture Disc](docs/screenshots/templates.jpg)
+
+![The Genres tab: Hip-Hop, Punk Zine, Lo-fi, Synthwave, Jazz, Metal, Country, Pop, Techno and Classical](docs/screenshots/genres.jpg)
 
 ![Draw mode: pen, marker and eraser on their own transparent layer](docs/screenshots/draw-mode.png)
 

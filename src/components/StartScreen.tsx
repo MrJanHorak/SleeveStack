@@ -106,7 +106,7 @@ export function StartScreen({
           <Choice
             icon={LayoutTemplate}
             title="Browse templates"
-            text="20 designs, from polaroids to birthdays"
+            text="34 designs, from polaroids to punk zines"
             onClick={onOpenTemplates}
           />
           <Choice
