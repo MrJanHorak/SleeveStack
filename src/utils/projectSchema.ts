@@ -18,6 +18,8 @@ import {
   type Layer,
   type LayerBase,
   type Project,
+  type ShapeKind,
+  type ShapeLayer,
   type TextBacking,
   type TextLayer,
 } from '../types/project';
@@ -57,6 +59,7 @@ function oneOf<T extends string>(v: unknown, options: readonly T[], what: string
 const BLENDS = BLEND_MODES.map((b) => b.value) as readonly BlendMode[];
 const BACKINGS: readonly TextBacking[] = ['none', 'dark-pill', 'light-pill', 'dark-strip', 'light-strip'];
 const BRUSH_TOOLS: readonly BrushTool[] = ['pen', 'marker'];
+const SHAPE_KINDS: readonly ShapeKind[] = ['rect', 'ellipse', 'line'];
 const FONT_STYLES: readonly TextLayer['fontStyle'][] = ['normal', 'bold', 'italic', 'italic bold'];
 
 function parseBase(o: Obj, i: number): LayerBase {
@@ -149,6 +152,20 @@ function parseLayer(v: unknown, i: number): Layer {
           points: (pts as unknown[]).map((p) => num(p, 'stroke.point', -1e6, 1e6)),
         };
       }),
+    };
+    return layer;
+  }
+  if (o.type === 'shape') {
+    const stroke = obj(o.stroke, `${w}.stroke`);
+    const layer: ShapeLayer = {
+      ...base,
+      type: 'shape',
+      shape: oneOf(o.shape, SHAPE_KINDS, `${w}.shape`),
+      fill: color(o.fill, `${w}.fill`),
+      fillEnabled: bool(o.fillEnabled, `${w}.fillEnabled`),
+      stroke: { width: num(stroke.width, 'stroke.width', 0, 500), color: color(stroke.color, 'stroke.color') },
+      dashed: bool(o.dashed, `${w}.dashed`),
+      cornerRadius: num(o.cornerRadius, `${w}.cornerRadius`, 0),
     };
     return layer;
   }

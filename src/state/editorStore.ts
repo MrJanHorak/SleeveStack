@@ -9,9 +9,10 @@
  * `commit` action pushes exactly one history entry for the whole gesture.
  * Canvas drags/transforms dispatch only on dragend/transformend with `commit: true`.
  */
-import { LOGICAL_SIZE, type AssetMeta, type CanvasSettings, type DrawingLayer, type ImageLayer, type Layer, type LayerId, type Project, type TextLayer, type ViewSettings } from '../types/project';
+import { LOGICAL_SIZE, type AssetMeta, type CanvasSettings, type DrawingLayer, type ImageLayer, type Layer, type LayerId, type Project, type ShapeLayer, type TextLayer, type ViewSettings } from '../types/project';
 import { cropCenter, cropZoom, isStretched, makeCrop } from '../utils/cropMath';
-import { layoutSlots, placeInSlot, type LayoutId } from '../utils/layouts';
+import { placeInSlot } from '../utils/layouts';
+import { slotsFor, type SlotLayoutId } from '../utils/templates';
 import { createDrawingLayer, createEmptyProject, newId } from './factories';
 
 export const HISTORY_LIMIT = 100;
@@ -22,7 +23,8 @@ export type QuickLayout = 'center' | 'fit' | 'fill';
 export type ImagePatch = Partial<Omit<ImageLayer, 'id' | 'type'>>;
 export type TextPatch = Partial<Omit<TextLayer, 'id' | 'type'>>;
 export type DrawingPatch = Partial<Omit<DrawingLayer, 'id' | 'type'>>;
-export type LayerPatch = ImagePatch | TextPatch | DrawingPatch;
+export type ShapePatch = Partial<Omit<ShapeLayer, 'id' | 'type'>>;
+export type LayerPatch = ImagePatch | TextPatch | DrawingPatch | ShapePatch;
 
 export interface EditorState {
   doc: Project;
@@ -39,7 +41,8 @@ export interface EditorState {
 }
 
 export type EditorAction =
-  | { type: 'addLayers'; layers: Layer[]; assets?: AssetMeta[]; select?: boolean }
+  /** `index`: insert position in the bottom-first stack (default: on top). */
+  | { type: 'addLayers'; layers: Layer[]; assets?: AssetMeta[]; select?: boolean; index?: number }
   | { type: 'updateLayer'; id: LayerId; patch: LayerPatch; commit: boolean }
   | { type: 'updateLayers'; patches: { id: LayerId; patch: LayerPatch }[]; commit: boolean }
   | { type: 'setCanvas'; patch: Partial<CanvasSettings>; commit: boolean }
@@ -62,7 +65,9 @@ export type EditorAction =
   | { type: 'newProject' }
   | { type: 'setView'; patch: Partial<ViewSettings> }
   | { type: 'setBrush'; patch: Partial<ViewSettings['brush']> }
-  | { type: 'applyLayout'; layout: LayoutId | null };
+  | { type: 'applyLayout'; layout: SlotLayoutId | null }
+  /** Replace the whole stack + canvas with a prepared template (one undo step). */
+  | { type: 'applyTemplate'; layout: SlotLayoutId | null; canvas: CanvasSettings; layers: Layer[] };
 
 export function createInitialState(doc: Project = createEmptyProject()): EditorState {
   return {
@@ -200,7 +205,10 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       if (action.layers.length === 0) return state;
       const assets = { ...state.doc.assets };
       for (const a of action.assets ?? []) assets[a.id] = a;
-      const doc: Project = { ...state.doc, assets, layers: [...state.doc.layers, ...action.layers] };
+      const layers = [...state.doc.layers];
+      const at = action.index === undefined ? layers.length : Math.max(0, Math.min(layers.length, Math.round(action.index)));
+      layers.splice(at, 0, ...action.layers);
+      const doc: Project = { ...state.doc, assets, layers };
       const next = commitDoc(state, doc);
       return action.select === false ? next : { ...next, selectedId: action.layers[action.layers.length - 1].id };
     }
@@ -332,11 +340,12 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       return keepSelection({ ...s, doc: next, past: [...s.past, s.doc].slice(-HISTORY_LIMIT), future: rest });
     }
 
+    // A different document: keep view prefs (guides, snapping, brush) but not its layout slots.
     case 'loadProject':
-      return { ...createInitialState(action.doc), view: state.view };
+      return { ...createInitialState(action.doc), view: { ...state.view, layout: null } };
 
     case 'newProject':
-      return { ...createInitialState(), view: state.view };
+      return { ...createInitialState(), view: { ...state.view, layout: null } };
 
     case 'setView':
       return { ...state, view: { ...state.view, ...action.patch } };
@@ -347,14 +356,24 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
     case 'applyLayout': {
       const s = { ...endCrop(state, true), view: { ...state.view, layout: action.layout } };
       if (!action.layout) return s;
-      const slots = layoutSlots(action.layout);
+      const slots = slotsFor(action.layout);
       // Fill slots in panel order (top-most layer first); extra images are left untouched.
       const images = s.doc.layers.filter((l): l is ImageLayer => l.type === 'image').reverse();
       const patches = images.slice(0, slots.length).map((l, i) => ({
         id: l.id,
-        patch: placeInSlot(l, s.doc.assets[l.assetId], slots[i], action.layout as LayoutId),
+        patch: placeInSlot(l, s.doc.assets[l.assetId], slots[i]),
       }));
       return patches.length ? reduceUpdates(s, patches, true) : s;
+    }
+
+    case 'applyTemplate': {
+      const s = endDraw(endCrop(state, true));
+      const base = s.pendingBase ? commitDoc(s, s.doc) : s;
+      return {
+        ...commitDoc(base, pruneAssets({ ...base.doc, canvas: action.canvas, layers: action.layers })),
+        selectedId: null,
+        view: { ...base.view, layout: action.layout },
+      };
     }
   }
 }

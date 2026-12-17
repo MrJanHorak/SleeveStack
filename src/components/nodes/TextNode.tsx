@@ -61,6 +61,7 @@ export const TextNode = memo(function TextNode({ layer, handlers: h, editing }: 
       {/* Transparent hit area so the whole frame is grabbable, not just glyph pixels. */}
       <Rect width={w} height={hgt} fill="transparent" />
       <Text
+        name="text-glyph"
         text={layer.text}
         width={w}
         fontSize={fs}

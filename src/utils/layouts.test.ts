@@ -24,7 +24,7 @@ describe('layout starters', () => {
   it('placing into a slot never stretches the photo', () => {
     const meta = { id: 'a', name: 'a', mimeType: 'image/jpeg', width: 4000, height: 3000 };
     for (const slot of layoutSlots('hero-2')) {
-      const p = placeInSlot({ crop: { x: 0, y: 0, width: 1, height: 1 }, stroke: { width: 0, color: '#fff' } }, meta, slot, 'hero-2');
+      const p = placeInSlot({ crop: { x: 0, y: 0, width: 1, height: 1 }, stroke: { width: 0, color: '#fff' } }, meta, slot);
       expect(p.crop && isStretched(p.crop, meta.width, meta.height, slot.width, slot.height)).toBe(false);
     }
   });

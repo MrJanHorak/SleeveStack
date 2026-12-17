@@ -5,7 +5,10 @@ import { CanvasStage } from './components/CanvasStage';
 import { ExportDialog } from './components/ExportDialog';
 import { Inspector } from './components/Inspector';
 import { LeftPanel } from './components/LeftPanel';
+import { HelpDialog } from './components/HelpDialog';
 import { SpotifyPreviewRail } from './components/SpotifyPreviewRail';
+import { StartScreen } from './components/StartScreen';
+import { TemplateGallery } from './components/TemplateGallery';
 import { Toolbar } from './components/Toolbar';
 import { useImageImport } from './hooks/useImageImport';
 import { isTypingTarget, useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
@@ -15,6 +18,9 @@ import { EditorContext, useEditor } from './state/editorContext';
 import { createInitialState, editorReducer, referencedAssetIds } from './state/editorStore';
 import { imageFilesFrom } from './utils/imageLoader';
 import { BUNDLE_EXT } from './utils/projectBundle';
+import { sampleFiles } from './utils/sampleArt';
+import { buildTemplate, templateById } from './utils/templates';
+import { fittedHeight } from './utils/textLayout';
 
 const COMPACT_QUERY = '(max-width: 899px)';
 
@@ -47,7 +53,32 @@ function Workspace() {
   const persistence = useLocalPersistence();
   const compact = useCompactLayout();
   const [sheet, setSheet] = useState<SheetTab | null>('layers');
+  const [galleryOpen, setGalleryOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const { dispatch } = useEditor();
   useKeyboardShortcuts();
+
+  // "?" opens help (ignored while typing).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === '?' && !isTypingTarget(e.target)) setHelpOpen(true);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  /** Sample cover: apply a template, then generated photos drop into its frames. */
+  const trySample = async () => {
+    const t = templateById('film-strip');
+    if (!t) return;
+    const built = buildTemplate(t, state.doc, fittedHeight);
+    dispatch({ type: 'applyTemplate', layout: t.id, canvas: built.canvas, layers: built.layers });
+    await importFiles(await sampleFiles());
+  };
+  const showStart = state.doc.layers.length === 0 && persistence.status !== 'restoring';
+  const startScreen = showStart && (
+    <StartScreen onImportFiles={(f) => void importFiles(f)} onOpenTemplates={() => setGalleryOpen(true)} onTrySample={trySample} />
+  );
 
   // Crop and draw mode keep their Done/Cancel controls in the Edit sheet: open it for them.
   const modeId = state.cropId ?? state.drawId;
@@ -104,11 +135,14 @@ function Workspace() {
         onExportBackup={() => void persistence.exportBackup()}
         onImportBackup={(f) => void persistence.importBackup(f)}
         onClearLocalData={() => void persistence.clearAll()}
+        onOpenTemplates={() => setGalleryOpen(true)}
+        onOpenHelp={() => setHelpOpen(true)}
       />
       {compact ? (
         <>
           <main className="relative flex min-h-0 flex-1 flex-col bg-[#0d0f11]">
             <CanvasStage stageRef={stageRef} />
+            {startScreen}
           </main>
           {sheet && (
             <section className="panel h-[44dvh] shrink-0 overflow-y-auto overscroll-contain border-t" aria-label={SHEET_TABS.find((t) => t.id === sheet)?.label}>
@@ -137,6 +171,7 @@ function Workspace() {
           <LeftPanel onImportFiles={(f) => void importFiles(f)} importing={busy} />
           <main className="relative flex min-w-0 flex-1 flex-col bg-[#0d0f11]">
             <CanvasStage stageRef={stageRef} />
+            {startScreen}
           </main>
           <aside className="panel flex w-[344px] shrink-0 flex-col border-l">
             <div className="min-h-0 flex-1 overflow-y-auto">
@@ -182,6 +217,8 @@ function Workspace() {
         </div>
       )}
 
+      {galleryOpen && <TemplateGallery onClose={() => setGalleryOpen(false)} />}
+      {helpOpen && <HelpDialog touch={window.matchMedia('(pointer: coarse)').matches} onClose={() => setHelpOpen(false)} />}
       {exportOpen && <ExportDialog stageRef={stageRef} projectName={state.doc.name} onClose={() => setExportOpen(false)} />}
     </div>
   );

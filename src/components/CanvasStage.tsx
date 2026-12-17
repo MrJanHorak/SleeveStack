@@ -20,10 +20,12 @@ import { ImageNode } from './nodes/ImageNode';
 import { MoodOverlay } from './nodes/MoodOverlay';
 import { TextNode } from './nodes/TextNode';
 import { DrawingNode } from './nodes/DrawingNode';
+import { ShapeNode } from './nodes/ShapeNode';
 import { DrawOverlay } from './DrawOverlay';
 import { TextEditorOverlay } from './TextEditorOverlay';
 import { fittedHeight } from '../utils/textLayout';
-import { emptySlots, layoutSlots, type Slot } from '../utils/layouts';
+import { emptySlots, type Slot } from '../utils/layouts';
+import { slotsFor } from '../utils/templates';
 import type { NodeHandlers } from './nodes/types';
 import { SnapGuides } from './SnapGuides';
 
@@ -374,6 +376,8 @@ export function CanvasStage({ stageRef }: { stageRef: RefObject<Konva.Stage | nu
                       return <TextNode key={layer.id} layer={layer} handlers={handlers} editing={layer.id === editingTextId} />;
                     case 'drawing':
                       return <DrawingNode key={layer.id} layer={layer} handlers={handlers} drawing={drawId !== null} />;
+                    case 'shape':
+                      return <ShapeNode key={layer.id} layer={layer} handlers={handlers} />;
                   }
                 })}
                 <MoodOverlay canvas={doc.canvas} />
@@ -392,7 +396,7 @@ export function CanvasStage({ stageRef }: { stageRef: RefObject<Konva.Stage | nu
                     listening={false}
                   />
                 )}
-                {view.layout && <SlotGuides slots={emptySlots(layoutSlots(view.layout), doc.layers)} scale={scale} />}
+                {view.layout && <SlotGuides slots={emptySlots(slotsFor(view.layout), doc.layers)} scale={scale} />}
                 <SnapGuides register={registerGuides} scale={scale} />
                 {cropLayer?.type === 'image' && <CropOverlay layer={cropLayer} scale={scale} dispatch={dispatch} />}
                 {drawLayer?.type === 'drawing' && (

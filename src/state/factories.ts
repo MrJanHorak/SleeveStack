@@ -5,6 +5,7 @@ import {
   type DrawingLayer,
   type ImageLayer,
   type Project,
+  type ShapeLayer,
   type TextLayer,
 } from '../types/project';
 
@@ -87,6 +88,30 @@ export function createTextLayer(partial: Partial<Omit<TextLayer, 'id' | 'type'>>
     lineHeight: 1.05,
     backing: 'none',
     shadow: true,
+    ...partial,
+  };
+}
+
+export function createShapeLayer(partial: Partial<Omit<ShapeLayer, 'id' | 'type'>> = {}): ShapeLayer {
+  return {
+    id: newId('shp'),
+    type: 'shape',
+    name: 'Shape',
+    x: LOGICAL_SIZE / 2,
+    y: LOGICAL_SIZE / 2,
+    width: 360,
+    height: 360,
+    rotation: 0,
+    opacity: 1,
+    visible: true,
+    locked: false,
+    blendMode: 'source-over',
+    shape: 'rect',
+    fill: '#1ed760',
+    fillEnabled: true,
+    stroke: { width: 0, color: '#ffffff' },
+    dashed: false,
+    cornerRadius: 0,
     ...partial,
   };
 }

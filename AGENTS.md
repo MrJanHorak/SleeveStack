@@ -31,7 +31,9 @@ src/utils/imageLoader.ts  File → EXIF-oriented ImageBitmap (long edge ≤ 4096
 src/utils/exportCover.ts  Stage → exact N×N canvas → JPG/PNG under 4 MB. Tested.
 src/utils/cropMath.ts     Pure no-stretch crop math (normalized crop windows). Tested.
 src/utils/snapping.ts     Pure snap-to-canvas/safe-zone/object math. Tested.
-src/utils/layouts.ts      Layout starter slots + placeInSlot (no-stretch). Tested.
+src/utils/layouts.ts      Photo-layout slots + placeInSlot (no-stretch, slot styles). Tested.
+src/utils/templates.ts    Design templates as data + pure buildTemplate (keeps photos/title). Tested.
+src/utils/legibility.ts   WCAG contrast + 48px size grades; ReadabilityCheck hides `.text-glyph`. Tested.
 src/utils/drawing.ts      Pure stroke math: point thinning, stroke eraser, canvas→viewBox mapping. Tested.
 src/utils/textLayout.ts   Text measuring (off-stage Konva.Text); font size = % of canvas height.
 src/utils/storage.ts      IndexedDB: `sleevestack-project/kv` manifest + `sleevestack-assets/blobs`.
@@ -86,14 +88,12 @@ src/hooks/useKeyboardShortcuts.ts  Global shortcuts (skips inputs and focused so
 Ctrl/Cmd+Z undo · Ctrl/Cmd+Shift+Z / Ctrl+Y redo · Delete/Backspace delete · Arrows 1px / Shift 10px ·
 Ctrl/Cmd+D duplicate · `[` / `]` backward / forward · Enter / double-click crop · Esc cancel/deselect ·
 Shift while rotating = 15° steps · Alt while dragging = no snapping · B draw (in draw mode: B/M/E tool,
-`[` `]` brush size, Esc done). Ignored while typing in inputs.
+`[` `]` brush size, Esc done) · `?` help. Ignored while typing in inputs.
 
 ## Roadmap
-- Phase 1 ✅ scaffold, multi-image import (picker/drop/paste, EXIF), move/resize/rotate, z-order, export + 4 MB guard.
-- Phase 2 ✅ dnd-kit layer reorder + rename, crop mode, shortcuts, snapping + guides, full inspector, pasteboard.
-- Phase 3 ✅ text layers + textarea editing, layout starters, filters/grain/tint/gradient, preview rail,
-  IndexedDB autosave + Clear Local Data, `.sleeve` import/export, mobile notice.
+- Phases 1–3 ✅ import/transform/export, layers/crop/snapping/inspector, text/layouts/mood/previews/autosave/`.sleeve`.
 - Phase 4 ✅ vector drawing layers (pen/marker/stroke eraser, mouse/pen/touch), README + screenshots.
 - Phase 5 ✅ phone layout < 900px (`App.tsx` compact shell: header menu, bottom sheets, tab bar),
   pinch-zoom/two-finger pan in `CanvasStage`, `(pointer: coarse)` touch sizing in `index.css`.
+- Phase 6 ✅ shapes, 9 templates + gallery (`applyTemplate`), readability check, StartScreen/sample art, help.
 - Next: snapping during resize; bundled open-licence fonts.

@@ -1,11 +1,17 @@
 # SleeveStack
 
-**A local-first editor for Spotify playlist covers.** Layer photos, crop, add text and hand-drawn
-doodles, set a mood, check how it reads at Spotify's sizes, and export a square JPG or PNG under
-Spotify's 4 MB limit. Everything happens in your browser. There's no account and no server, and
+**A local-first editor for Spotify playlist covers.** Start from a template or a blank square,
+layer photos, crop, add text, shapes and hand-drawn doodles, set a mood, check that it reads at
+Spotify's sizes, and export a square JPG or PNG under Spotify's 4 MB limit. Everything happens in your browser. There's no account and no server, and
 your images are never uploaded.
 
 ![The SleeveStack editor: layers on the left, the cover in the middle, mood controls and live Spotify previews on the right](docs/screenshots/editor.png)
+
+## Getting started
+
+Open the app and pick one of three starts: **Add photos**, **Browse templates**, or **Try a
+sample cover** (made from generated artwork, so nothing is downloaded). The **?** button (or the
+`?` key) explains the basics, the shortcuts and the touch gestures at any time.
 
 ## Features
 
@@ -18,19 +24,30 @@ your images are never uploaded.
 - **Text:** double-click to edit on the canvas. Size presets, letter spacing, line height,
   pill or strip backings and shadow. Fonts are the ones already on your computer, so nothing is
   downloaded.
-- **Drawing (new):** press **B** or click **Draw** to doodle on a new transparent layer with a
+- **Templates (new):** nine complete designs — Big Type, Mixtape, Vinyl, Film Strip, Duotone,
+  Magazine, Moodboard, Minimal and Year in Review. Applying one keeps your photos (they drop into
+  the template's frames; extra photos are hidden, not deleted), carries your title over, and
+  leaves every layer editable. One Undo puts everything back.
+- **Shapes (new):** rectangles, ellipses and lines with fill, outline, dashes and rounded
+  corners — for labels, badges, frames and dividers.
+- **Drawing:** press **B** or click **Draw** to doodle on a new transparent layer with a
   pen, marker or eraser. Works with a mouse, pen or touch. Strokes are vectors, so a drawing can
   be moved, resized and rotated like any other layer without blurring. Drawing never changes
   your photos.
 - **Mood:** solid or gradient background, film grain, colour wash, and brightness/contrast/
   saturation/black & white for each photo.
-- **Layout starters:** 2×2, 3×3, Hero + 2 and Polaroid scatter. Photos snap into the slots,
-  and empty slots show a dashed placeholder that never exports.
+- **Photo layouts:** 2×2, 3×3, Hero + 2 and Polaroid scatter (under **Templates**). They only
+  arrange your photos. Photos snap into the slots, and empty slots show a dashed placeholder that
+  never exports.
 - **Spotify previews:** see the cover live at 300 px (header), 120 px (card) and 48 px (library
   row) on Spotify's dark backgrounds.
+- **Readability check (new):** for each text layer, the worst-case contrast against what's behind
+  it and how tall it is in the 48 px library row, with a tip when it won't read.
 - **Snapping and guides:** snap to the centre, the edges, an optional safe zone and other
   layers. Hold Alt to drag freely.
 - **Undo/redo** for every change (Ctrl+Z / Ctrl+Shift+Z).
+
+![The template gallery: nine designs with live previews, plus photo-only layouts](docs/screenshots/templates.jpg)
 
 ![Draw mode: pen, marker and eraser on their own transparent layer](docs/screenshots/draw-mode.png)
 
@@ -65,6 +82,7 @@ instead. Selection handles, guides and placeholders never appear in the exported
 | In draw mode: pen · marker · eraser · brush size | B · M · E · `[` `]` |
 | Finish crop or drawing · deselect | Esc |
 | Rotate in 15° steps · drag without snapping | hold Shift · hold Alt |
+| Help | `?` |
 
 ## Phones and tablets
 
@@ -75,12 +93,12 @@ On screens narrower than 900 px, SleeveStack switches to a phone layout:
 - The **cover comes first** and fills the width. Tap a layer to select it and drag to move it.
   Resize and rotate handles are larger on touch screens.
 - **Pinch to zoom** in and **two-finger drag** to pan. A *Fit* button appears once you've zoomed.
-- A **tab bar** opens bottom sheets: **Layers** (add images, text or a drawing; reorder, hide,
+- A **tab bar** opens bottom sheets: **Layers** (add images, text, shapes or a drawing; reorder, hide,
   lock), **Edit** (the selected layer's settings), **Canvas** (background and mood) and
   **Preview** (the Spotify-size previews). Tap the active tab again to close its sheet.
 - Crop and draw mode open the Edit sheet automatically, with their *Done* controls.
 - Draw with one finger. Putting down a second finger cancels the stroke and pinches instead.
-- Everything else (layouts, new, open or save a backup, clear local data) is in the **â‹¯** menu.
+- Everything else (templates, help, new, open or save a backup, clear local data) is in the **⋯** menu.
 
 Laptops and desktops get the full three-column editor. All features work in a recent Chrome,
 Edge, Firefox or Safari, on iOS and Android too. Photo adjustments need Safari 18 or newer;

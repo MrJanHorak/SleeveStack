@@ -1,7 +1,7 @@
 import { AlignCenter, AlignLeft, AlignRight, Bold, Check, Copy, Crop, Crosshair, Eraser, Highlighter, PenLine, Trash2, FlipHorizontal2, FlipVertical2, Italic, Link2, Link2Off, Maximize2, Minimize2, RotateCcw, X } from 'lucide-react';
 import { useEditor } from '../state/editorContext';
 import type { ImagePatch, LayerPatch } from '../state/editorStore';
-import { BLEND_MODES, DEFAULT_ADJUSTMENTS, LOGICAL_SIZE, type Adjustments, type Background, type BlendMode, type BrushSettings, type CanvasSettings, type DrawTool, type DrawingLayer, type ImageLayer, type Layer, type TextBacking, type TextLayer } from '../types/project';
+import { BLEND_MODES, DEFAULT_ADJUSTMENTS, LOGICAL_SIZE, type Adjustments, type Background, type BlendMode, type BrushSettings, type CanvasSettings, type DrawTool, type DrawingLayer, type ImageLayer, type ShapeKind, type ShapeLayer, type Layer, type TextBacking, type TextLayer } from '../types/project';
 import { FONT_OPTIONS, fittedHeight } from '../utils/textLayout';
 import { cropCenter, cropZoom, makeCrop, MAX_CROP_ZOOM, MIN_CROP_ZOOM, zoomCrop } from '../utils/cropMath';
 import { ColorField, NumberField, Section, Toggle } from './ui/fields';
@@ -90,6 +90,74 @@ function AppearanceSection({ layer }: { layer: Layer }) {
           ))}
         </select>
       </label>
+    </Section>
+  );
+}
+
+const SHAPE_KINDS: { kind: ShapeKind; label: string }[] = [
+  { kind: 'rect', label: 'Rectangle' },
+  { kind: 'ellipse', label: 'Ellipse' },
+  { kind: 'line', label: 'Line' },
+];
+
+function ShapeSection({ layer }: { layer: ShapeLayer }) {
+  const { live, set, commit } = useLayerDispatch(layer);
+  const line = layer.shape === 'line';
+  return (
+    <Section title="Shape">
+      <div className="grid grid-cols-3 gap-1" role="radiogroup" aria-label="Shape kind">
+        {SHAPE_KINDS.map(({ kind, label }) => (
+          <button
+            key={kind}
+            role="radio"
+            aria-checked={layer.shape === kind}
+            className={`btn justify-center px-1 py-1 text-[11px] ${layer.shape === kind ? 'text-white ring-1 ring-[#1ed760]' : ''}`}
+            onClick={() =>
+              set(
+                kind === 'line'
+                  ? { shape: kind, height: Math.max(12, layer.stroke.width * 2), stroke: { ...layer.stroke, width: Math.max(4, layer.stroke.width) } }
+                  : { shape: kind, height: layer.shape === 'line' ? layer.width : layer.height },
+              )
+            }
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {!line && (
+        <div className="flex items-center justify-between gap-2">
+          <Toggle label="Fill" checked={layer.fillEnabled} onChange={(fillEnabled) => set({ fillEnabled })} />
+          {layer.fillEnabled && <ColorField title="Fill colour" value={layer.fill} onChange={(fill) => live({ fill })} onCommit={commit} />}
+        </div>
+      )}
+      <Slider
+        label={line ? 'Thickness' : 'Outline'}
+        value={layer.stroke.width}
+        min={line ? 1 : 0}
+        max={60}
+        step={1}
+        format={(v) => `${Math.round(v)}px`}
+        onChange={(width) => live({ stroke: { ...layer.stroke, width } })}
+        onCommit={commit}
+      />
+      {(line || layer.stroke.width > 0) && (
+        <div className="flex items-center justify-between gap-2">
+          <ColorField title={line ? 'Line colour' : 'Outline colour'} value={layer.stroke.color} onChange={(color) => live({ stroke: { ...layer.stroke, color } })} onCommit={commit} />
+          <Toggle label="Dashed" checked={layer.dashed} onChange={(dashed) => set({ dashed })} />
+        </div>
+      )}
+      {layer.shape === 'rect' && (
+        <Slider
+          label="Corner radius"
+          value={layer.cornerRadius}
+          min={0}
+          max={Math.round(Math.min(layer.width, layer.height) / 2)}
+          step={1}
+          format={(v) => `${Math.round(v)}px`}
+          onChange={(cornerRadius) => live({ cornerRadius })}
+          onCommit={commit}
+        />
+      )}
     </Section>
   );
 }
@@ -468,6 +536,7 @@ export function Inspector({ part = 'all' }: { part?: 'all' | 'layer' | 'canvas' 
       {part !== 'canvas' && layer && !cropping && (
         <>
           {layer.type === 'drawing' && <DrawSection layer={layer} />}
+          {layer.type === 'shape' && <ShapeSection layer={layer} />}
           <TransformSection layer={layer} />
           <AppearanceSection layer={layer} />
           {layer.type === 'text' && <TextSection layer={layer} />}

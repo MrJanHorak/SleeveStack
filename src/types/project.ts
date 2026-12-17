@@ -4,7 +4,7 @@
  * Runtime image data lives in `state/assetCache.ts`, keyed by AssetId.
  */
 
-import type { LayoutId } from '../utils/layouts';
+import type { SlotLayoutId } from '../utils/templates';
 
 export type LayerId = string;
 export type AssetId = string;
@@ -123,7 +123,25 @@ export interface DrawingLayer extends LayerBase {
   strokes: DrawStroke[];
 }
 
-export type Layer = ImageLayer | TextLayer | DrawingLayer;
+export type ShapeKind = 'rect' | 'ellipse' | 'line';
+
+/**
+ * Simple vector shape filling its frame. A `line` runs horizontally through the frame's centre
+ * (rotate the layer for other angles); its thickness is `stroke.width`.
+ */
+export interface ShapeLayer extends LayerBase {
+  type: 'shape';
+  shape: ShapeKind;
+  fill: string;
+  fillEnabled: boolean;
+  stroke: Stroke;
+  /** Dashed outline / line. */
+  dashed: boolean;
+  /** Rect only, logical px. */
+  cornerRadius: number;
+}
+
+export type Layer = ImageLayer | TextLayer | DrawingLayer | ShapeLayer;
 export type LayerType = Layer['type'];
 
 export type Background =
@@ -159,7 +177,7 @@ export interface Project {
 /** Editor UI preferences that are not part of the cover itself (not in undo history). */
 export interface ViewSettings {
   /** Active layout starter: its empty slots show as guides and receive newly imported images. */
-  layout: LayoutId | null;
+  layout: SlotLayoutId | null;
   showSafeZone: boolean;
   snapping: boolean;
   /** When false, Transformer distorts freely and shows edge anchors. */

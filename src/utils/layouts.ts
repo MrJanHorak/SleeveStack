@@ -2,7 +2,7 @@
  * Optional layout starters. A starter is just a list of frame slots; placing an image into a slot
  * sets its frame + a no-stretch cover crop. Every layer stays freely editable afterwards.
  */
-import { LOGICAL_SIZE, type AssetMeta, type ImageLayer } from '../types/project';
+import { DEFAULT_ADJUSTMENTS, LOGICAL_SIZE, type Adjustments, type AssetMeta, type ImageLayer, type Stroke } from '../types/project';
 import { cropCenter, makeCrop } from './cropMath';
 
 export type LayoutId = 'grid-2' | 'grid-3' | 'hero-2' | 'polaroid';
@@ -14,6 +14,16 @@ export interface Slot {
   width: number;
   height: number;
   rotation: number;
+  /** Look given to a photo placed here (frame, rounding, effects). */
+  style?: SlotStyle;
+}
+
+export interface SlotStyle {
+  /** Logical px, or 'circle' for a round frame. */
+  cornerRadius?: number | 'circle';
+  stroke?: Stroke;
+  shadow?: boolean;
+  adjustments?: Partial<Adjustments>;
 }
 
 export const LAYOUTS: readonly { id: LayoutId; label: string }[] = [
@@ -52,20 +62,22 @@ export function layoutSlots(id: LayoutId): Slot[] {
     }
     case 'polaroid': {
       const size = 450;
+      const style: SlotStyle = { cornerRadius: 4, stroke: { color: '#f5f2ea', width: Math.round(size * 0.05) }, shadow: true };
       return [
-        { x: 300, y: 310, width: size, height: size, rotation: -7 },
-        { x: 780, y: 300, width: size, height: size, rotation: 5 },
-        { x: 310, y: 775, width: size, height: size, rotation: 4 },
-        { x: 772, y: 770, width: size, height: size, rotation: -5 },
+        { x: 300, y: 310, width: size, height: size, rotation: -7, style },
+        { x: 780, y: 300, width: size, height: size, rotation: 5, style },
+        { x: 310, y: 775, width: size, height: size, rotation: 4, style },
+        { x: 772, y: 770, width: size, height: size, rotation: -5, style },
       ];
     }
   }
 }
 
 /** Frame + crop + style patch that puts an image layer into a slot. */
-export function placeInSlot(layer: Pick<ImageLayer, 'crop' | 'stroke'>, meta: AssetMeta | undefined, slot: Slot, layout: LayoutId): Partial<ImageLayer> {
+export function placeInSlot(layer: Pick<ImageLayer, 'crop' | 'stroke'>, meta: AssetMeta | undefined, slot: Slot): Partial<ImageLayer> {
   const crop = meta ? makeCrop(meta.width, meta.height, slot.width, slot.height, 1, cropCenter(layer.crop)) : layer.crop;
-  const polaroid = layout === 'polaroid';
+  const st = slot.style ?? {};
+  const radius = st.cornerRadius === 'circle' ? Math.min(slot.width, slot.height) / 2 : (st.cornerRadius ?? 0);
   return {
     x: slot.x,
     y: slot.y,
@@ -73,9 +85,10 @@ export function placeInSlot(layer: Pick<ImageLayer, 'crop' | 'stroke'>, meta: As
     height: slot.height,
     rotation: (slot.rotation + 360) % 360,
     crop,
-    cornerRadius: polaroid ? 4 : 0,
-    stroke: polaroid ? { color: '#f5f2ea', width: Math.round(slot.width * 0.05) } : { ...layer.stroke, width: 0 },
-    shadow: polaroid,
+    cornerRadius: radius,
+    stroke: st.stroke ?? { ...layer.stroke, width: 0 },
+    shadow: st.shadow ?? false,
+    adjustments: { ...DEFAULT_ADJUSTMENTS, ...st.adjustments },
   };
 }
 

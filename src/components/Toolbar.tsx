@@ -1,31 +1,9 @@
-import { AlertTriangle, Check, Download, FilePlus2, FolderOpen, LayoutGrid, Loader2, MoreHorizontal, Redo2, Save, Trash2, Undo2 } from 'lucide-react';
+import { AlertTriangle, Check, CircleHelp, Download, FilePlus2, FolderOpen, LayoutTemplate, Loader2, MoreHorizontal, Redo2, Save, Trash2, Undo2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import type { SaveStatus } from '../hooks/useLocalPersistence';
 import { useEditor } from '../state/editorContext';
 import { BUNDLE_EXT } from '../utils/projectBundle';
-import { LAYOUTS, layoutSlots, type LayoutId } from '../utils/layouts';
 import { ConfirmDialog, Menu, MenuItem } from './ui/Menu';
-
-/** Tiny wireframe of a layout's slots for the menu. */
-function LayoutIcon({ id }: { id: LayoutId }) {
-  return (
-    <svg viewBox="0 0 1080 1080" className="h-5 w-5 shrink-0 rounded-sm bg-white/5" aria-hidden>
-      {layoutSlots(id).map((s, i) => (
-        <rect
-          key={i}
-          x={s.x - s.width / 2}
-          y={s.y - s.height / 2}
-          width={s.width}
-          height={s.height}
-          transform={`rotate(${s.rotation} ${s.x} ${s.y})`}
-          fill="none"
-          stroke="#1ed760"
-          strokeWidth={48}
-        />
-      ))}
-    </svg>
-  );
-}
 
 function SaveIndicator({ status, savedAt }: { status: SaveStatus; savedAt: number | null }) {
   const time = savedAt ? new Date(savedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
@@ -59,6 +37,8 @@ export function Toolbar({
   onExportBackup,
   onImportBackup,
   onClearLocalData,
+  onOpenTemplates,
+  onOpenHelp,
   compact = false,
 }: {
   /** Phone layout: one overflow menu instead of the full button row. */
@@ -69,6 +49,8 @@ export function Toolbar({
   onExportBackup: () => void;
   onImportBackup: (file: File) => void;
   onClearLocalData: () => void;
+  onOpenTemplates: () => void;
+  onOpenHelp: () => void;
 }) {
   const { state, dispatch } = useEditor();
   const [draftName, setDraftName] = useState<string | null>(null);
@@ -106,31 +88,6 @@ export function Toolbar({
       <button className="icon-btn" title="Redo (Ctrl+Shift+Z)" disabled={!state.future.length} onClick={() => dispatch({ type: 'redo' })}>
         <Redo2 size={16} />
       </button>
-    </>
-  );
-  const layoutItems = (close: () => void) => (
-    <>
-      {LAYOUTS.map((l) => (
-        <MenuItem
-          key={l.id}
-          onSelect={() => {
-            dispatch({ type: 'applyLayout', layout: l.id });
-            close();
-          }}
-          hint={state.view.layout === l.id ? 'active' : undefined}
-        >
-          <LayoutIcon id={l.id} /> {l.label}
-        </MenuItem>
-      ))}
-      <div className="my-1 h-px bg-white/10" />
-      <MenuItem
-        onSelect={() => {
-          dispatch({ type: 'applyLayout', layout: null });
-          close();
-        }}
-      >
-        <span className="h-5 w-5 rounded-sm border border-dashed border-white/25" /> Freeform (hide guides)
-      </MenuItem>
     </>
   );
   const fileInput = (
@@ -189,8 +146,22 @@ export function Toolbar({
               <div className="px-2.5 pt-1 pb-2">
                 <SaveIndicator status={saveStatus} savedAt={savedAt} />
               </div>
-              <p className="label px-2.5 pb-1">Layout starters</p>
-              {layoutItems(close)}
+              <MenuItem
+                onSelect={() => {
+                  close();
+                  onOpenTemplates();
+                }}
+              >
+                <LayoutTemplate size={14} /> Templates &amp; layouts
+              </MenuItem>
+              <MenuItem
+                onSelect={() => {
+                  close();
+                  onOpenHelp();
+                }}
+              >
+                <CircleHelp size={14} /> Help &amp; gestures
+              </MenuItem>
               <div className="my-1 h-px bg-white/10" />
               <MenuItem
                 onSelect={() => {
@@ -248,21 +219,9 @@ export function Toolbar({
       {undoRedo}
       <div className="mx-1 h-5 w-px bg-white/10" />
 
-      <Menu
-        title="Optional layout starters"
-        label={
-          <>
-            <LayoutGrid size={15} /> Layouts
-          </>
-        }
-      >
-        {(close) => (
-          <>
-            <p className="px-2.5 pt-1 pb-1.5 text-[11px] leading-snug text-neutral-500">Arranges your images into slots. Everything stays freely editable.</p>
-            {layoutItems(close)}
-          </>
-        )}
-      </Menu>
+      <button className="btn" title="Templates and photo layouts" onClick={onOpenTemplates}>
+        <LayoutTemplate size={15} /> Templates
+      </button>
 
       <button className="icon-btn" title="New blank cover" onClick={startNew}>
         <FilePlus2 size={16} />
@@ -290,7 +249,10 @@ export function Toolbar({
 
       <div className="flex-1" />
       <SaveIndicator status={saveStatus} savedAt={savedAt} />
-      <button className="btn-primary ml-2" onClick={onExport}>
+      <button className="icon-btn ml-1" title="Help & shortcuts (?)" onClick={onOpenHelp}>
+        <CircleHelp size={16} />
+      </button>
+      <button className="btn-primary ml-1" onClick={onExport}>
         <Download size={15} />
         Export cover
       </button>

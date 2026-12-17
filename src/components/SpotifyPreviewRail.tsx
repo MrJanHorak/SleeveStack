@@ -9,7 +9,8 @@ import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import { assetCache } from '../state/assetCache';
 import { useEditor } from '../state/editorContext';
-import { LOGICAL_SIZE } from '../types/project';
+import { LOGICAL_SIZE, type TextLayer } from '../types/project';
+import { measureReadability, ReadabilityPanel, type TextReadability } from './ReadabilityCheck';
 
 const SOURCE_PX = 600; // 2× the largest preview, for HiDPI screens
 const DEBOUNCE_MS = 160;
@@ -45,13 +46,16 @@ export function SpotifyPreviewRail({ stageRef, embedded = false }: { stageRef: R
   const { state } = useEditor();
   const assetsVersion = useSyncExternalStore(assetCache.subscribe, assetCache.getVersion);
   const [source, setSource] = useState<HTMLCanvasElement | null>(null);
+  const [readability, setReadability] = useState<TextReadability[] | null>(null);
   const [showHeader, setShowHeader] = useState(() => embedded || window.innerHeight >= 900);
   const { doc } = state;
 
   useEffect(() => {
     const t = window.setTimeout(() => {
       const stage = stageRef.current;
-      if (stage) setSource(renderArtwork(stage));
+      if (!stage) return;
+      setSource(renderArtwork(stage));
+      setReadability(measureReadability(stage, doc.layers.filter((l): l is TextLayer => l.type === 'text')));
     }, DEBOUNCE_MS);
     return () => window.clearTimeout(t);
   }, [doc, assetsVersion, stageRef]);
@@ -89,9 +93,10 @@ export function SpotifyPreviewRail({ stageRef, embedded = false }: { stageRef: R
               <p className="truncate text-[11px] text-[#b3b3b3]">Playlist • You</p>
             </div>
           </div>
-          <p className="px-1 text-[10px] leading-snug text-neutral-500">Check that the cover still reads at 48px.</p>
+          <p className="px-1 text-[10px] leading-snug text-neutral-500">Spotify shows covers this small in your library.</p>
         </div>
       </div>
+      <ReadabilityPanel results={readability} />
     </section>
   );
 }

@@ -5,14 +5,7 @@
 import Konva from 'konva';
 import { LOGICAL_SIZE, type TextLayer } from '../types/project';
 
-/** Local/system font stacks only — no web-font CDN requests. */
-export const FONT_OPTIONS: readonly { label: string; value: string }[] = [
-  { label: 'Sans (Inter / Helvetica)', value: 'Inter, "Helvetica Neue", Arial, system-ui, sans-serif' },
-  { label: 'Heavy (Arial Black)', value: '"Arial Black", "Helvetica Neue", Arial, sans-serif' },
-  { label: 'Condensed (Impact)', value: 'Impact, "Arial Narrow", "Helvetica Neue", sans-serif' },
-  { label: 'Serif (Georgia)', value: 'Georgia, "Times New Roman", serif' },
-  { label: 'Mono', value: '"SF Mono", Consolas, "Courier New", monospace' },
-];
+export { FONT_OPTIONS } from './fonts';
 
 export const fontSizePx = (l: Pick<TextLayer, 'fontSizePct'>) => l.fontSizePct * LOGICAL_SIZE;
 
