@@ -1,5 +1,6 @@
 import {
   DEFAULT_ADJUSTMENTS,
+  DEFAULT_EFFECTS,
   LOGICAL_SIZE,
   type AssetMeta,
   type DrawingLayer,
@@ -22,6 +23,7 @@ export function createEmptyProject(): Project {
       background: { kind: 'solid', color: '#181818' },
       grain: { enabled: false, amount: 0.25 },
       tint: { enabled: false, color: '#ff6a3d', amount: 0.15 },
+      effects: structuredClone(DEFAULT_EFFECTS),
     },
     layers: [],
     assets: {},

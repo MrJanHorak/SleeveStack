@@ -1,7 +1,7 @@
 import { AlignCenter, AlignLeft, AlignRight, Bold, Check, Copy, Crop, Crosshair, Eraser, Highlighter, PenLine, Trash2, FlipHorizontal2, FlipVertical2, Italic, Link2, Link2Off, Maximize2, Minimize2, RotateCcw, X } from 'lucide-react';
 import { useEditor } from '../state/editorContext';
 import type { ImagePatch, LayerPatch } from '../state/editorStore';
-import { BLEND_MODES, DEFAULT_ADJUSTMENTS, LOGICAL_SIZE, type Adjustments, type Background, type BlendMode, type BrushSettings, type CanvasSettings, type DrawTool, type DrawingLayer, type ImageLayer, type ShapeKind, type ShapeLayer, type Layer, type TextBacking, type TextLayer } from '../types/project';
+import { BLEND_MODES, DEFAULT_ADJUSTMENTS, LOGICAL_SIZE, type Adjustments, type Background, type BlendMode, type BrushSettings, type CanvasEffects, type CanvasSettings, type LeakSide, type DrawTool, type DrawingLayer, type ImageLayer, type ShapeKind, type ShapeLayer, type Layer, type TextBacking, type TextLayer } from '../types/project';
 import { FONT_OPTIONS, fittedHeight } from '../utils/textLayout';
 import { cropCenter, cropZoom, makeCrop, MAX_CROP_ZOOM, MIN_CROP_ZOOM, zoomCrop } from '../utils/cropMath';
 import { ColorField, NumberField, Section, Toggle } from './ui/fields';
@@ -253,6 +253,12 @@ function AdjustmentsSection({ layer }: { layer: ImageLayer }) {
       <Slider label="Contrast" value={a.contrast} min={-50} max={50} step={1} format={(v) => `${v > 0 ? '+' : ''}${Math.round(v)}`} onChange={(contrast) => adj({ contrast })} onCommit={commit} />
       <Slider label="Saturation" value={a.saturation} min={-1} max={1} format={pct} onChange={(saturation) => adj({ saturation })} onCommit={commit} />
       <Toggle label="Black & white" checked={a.grayscale} onChange={(grayscale) => set({ adjustments: { ...a, grayscale } })} />
+      <p className="label mt-1">Effects</p>
+      <Slider label="Sepia" value={a.sepia} min={0} max={1} format={(v) => `${Math.round(v * 100)}%`} onChange={(sepia) => adj({ sepia })} onCommit={commit} />
+      <Slider label="Hue shift" value={a.hue} min={-180} max={180} step={1} format={(v) => `${Math.round(v)}°`} onChange={(hue) => adj({ hue })} onCommit={commit} />
+      <Slider label="Soft focus" value={a.blur} min={0} max={30} step={0.5} format={(v) => (v ? `${v.toFixed(1)}px` : 'off')} onChange={(blur) => adj({ blur })} onCommit={commit} />
+      <Slider label="Glow" value={a.glow} min={0} max={1} format={(v) => `${Math.round(v * 100)}%`} onChange={(glow) => adj({ glow })} onCommit={commit} />
+      <Slider label="Vignette" value={a.vignette} min={0} max={1} format={(v) => `${Math.round(v * 100)}%`} onChange={(vignette) => adj({ vignette })} onCommit={commit} />
     </Section>
   );
 }
@@ -376,6 +382,51 @@ function CropSection({ layer }: { layer: ImageLayer }) {
   );
 }
 
+const LEAK_SIDES: { id: LeakSide; label: string }[] = [
+  { id: 'left', label: 'Left' },
+  { id: 'right', label: 'Right' },
+  { id: 'top', label: 'Top' },
+  { id: 'bottom', label: 'Bottom' },
+];
+
+/** Whole-cover light and texture effects (drawn over every layer, exported). */
+function EffectsControls({ fx, live, commit }: { fx: CanvasEffects; live: (fx: CanvasEffects) => void; commit: () => void }) {
+  const pct = (v: number) => (v ? `${Math.round(v * 100)}%` : 'off');
+  const change = (patch: Partial<CanvasEffects>) => live({ ...fx, ...patch });
+  const pick = (patch: Partial<CanvasEffects>) => {
+    change(patch);
+    commit();
+  };
+  return (
+    <>
+      <p className="label mt-1">Light & texture</p>
+      <Slider label="Vignette" value={fx.vignette} min={0} max={1} format={pct} onChange={(vignette) => change({ vignette })} onCommit={commit} />
+      <div className="flex items-end gap-2">
+        <div className="flex-1">
+          <Slider label="Light leak" value={fx.leak.amount} min={0} max={1} format={pct} onChange={(amount) => change({ leak: { ...fx.leak, amount } })} onCommit={commit} />
+        </div>
+        {fx.leak.amount > 0 && <ColorField title="Light leak colour" value={fx.leak.color} onChange={(color) => change({ leak: { ...fx.leak, color } })} onCommit={commit} />}
+      </div>
+      {fx.leak.amount > 0 && (
+        <div className="grid grid-cols-4 gap-1" role="group" aria-label="Light leak side">
+          {LEAK_SIDES.map((sd) => (
+            <button
+              key={sd.id}
+              className={`rounded-md py-1 text-[11px] ${fx.leak.side === sd.id ? 'bg-[#1ed760]/20 text-[#1ed760]' : 'bg-white/5 text-neutral-400 hover:bg-white/10'}`}
+              onClick={() => pick({ leak: { ...fx.leak, side: sd.id } })}
+            >
+              {sd.label}
+            </button>
+          ))}
+        </div>
+      )}
+      <Slider label="VHS scanlines" value={fx.scanlines} min={0} max={1} format={pct} onChange={(scanlines) => change({ scanlines })} onCommit={commit} />
+      <Slider label="Dust & scratches" value={fx.dust} min={0} max={1} format={pct} onChange={(dust) => change({ dust })} onCommit={commit} />
+      <Slider label="Halftone dots" value={fx.halftone} min={0} max={1} format={pct} onChange={(halftone) => change({ halftone })} onCommit={commit} />
+    </>
+  );
+}
+
 function CanvasSection() {
   const { state, dispatch } = useEditor();
   const { canvas } = state.doc;
@@ -428,6 +479,7 @@ function CanvasSection() {
       {canvas.tint.enabled && (
         <Slider label="Wash strength" value={canvas.tint.amount} min={0} max={0.8} format={(v) => `${Math.round(v * 100)}%`} onChange={(amount) => live({ tint: { ...canvas.tint, amount } })} onCommit={commit} />
       )}
+      <EffectsControls fx={canvas.effects} live={(effects) => live({ effects })} commit={commit} />
       <div className="h-px bg-white/5" />
       <Toggle label="Safe-zone guides" checked={state.view.showSafeZone} onChange={(v) => dispatch({ type: 'setView', patch: { showSafeZone: v } })} />
       <Toggle

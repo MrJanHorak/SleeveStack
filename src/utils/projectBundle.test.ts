@@ -1,9 +1,10 @@
 import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { createDrawingLayer, createImageLayer, createTextLayer } from '../state/factories';
-import type { AssetMeta, Project } from '../types/project';
+import { DEFAULT_EFFECTS, type AssetMeta, type Project } from '../types/project';
 import { createBundle, readBundle } from './projectBundle';
 import { ProjectFormatError, parseProject } from './projectSchema';
+import { captureTemplate } from './savedTemplates';
 
 const meta: AssetMeta = { id: 'asset_1', name: 'photo.jpg', mimeType: 'image/jpeg', width: 4000, height: 3000 };
 
@@ -13,7 +14,7 @@ function sampleDoc(): Project {
     version: 1,
     id: 'proj_test',
     name: 'Late night',
-    canvas: { background: { kind: 'gradient', from: '#112233', to: '#445566', angle: 45 }, grain: { enabled: true, amount: 0.3 }, tint: { enabled: false, color: '#ff0000', amount: 0.1 } },
+    canvas: { background: { kind: 'gradient', from: '#112233', to: '#445566', angle: 45 }, grain: { enabled: true, amount: 0.3 }, tint: { enabled: false, color: '#ff0000', amount: 0.1 }, effects: structuredClone(DEFAULT_EFFECTS) },
     layers: [
       img,
       createTextLayer({ text: 'HELLO' }),
@@ -35,6 +36,25 @@ describe('.sleeve bundle', () => {
     expect(new Uint8Array(await (blob as Blob).arrayBuffer())).toEqual(bytes);
   });
 
+  it('carries saved templates in a design backup, and alone in a templates-only file', async () => {
+    const doc = sampleDoc();
+    const tpl = captureTemplate(doc, 'Series', 5, 'user-series');
+    const bytes = new Uint8Array([1, 2, 3]);
+    const full = await readBundle(await createBundle(doc, () => new Blob([bytes]), [tpl]));
+    expect(full.doc).toEqual(doc);
+    expect(full.templates).toEqual([tpl]);
+
+    const only = await readBundle(await createBundle(null, () => undefined, [tpl]));
+    expect(only.doc).toBeNull();
+    expect(only.blobs.size).toBe(0);
+    expect(only.templates).toEqual([tpl]);
+
+    const old = await readBundle(await createBundle(doc, () => new Blob([bytes])));
+    expect(old.templates).toEqual([]);
+    const empty = zipSync({ 'project.json': strToU8(JSON.stringify({ format: 'sleevestack', version: 1, templates: [{ id: 'bad' }] })) });
+    await expect(readBundle(new Blob([empty]))).rejects.toThrow(/no design/);
+  });
+
   it('rejects non-zip files and zips without our manifest', async () => {
     await expect(readBundle(new Blob(['hello']))).rejects.toBeInstanceOf(ProjectFormatError);
     const other = new Blob([zipSync({ 'readme.txt': strToU8('x') })]);
@@ -53,6 +73,18 @@ describe('parseProject', () => {
     expect(() => parseProject({ ...doc, layers: [{ ...doc.layers[0], id: '../etc' }] })).toThrow(ProjectFormatError);
     expect(() => parseProject({ ...doc, canvas: { ...doc.canvas, background: { kind: 'solid', color: 'url(x)' } } })).toThrow(ProjectFormatError);
     expect(() => parseProject({ ...doc, assets: {} })).toThrow(/missing asset/);
+  });
+
+  it('fills in effects for projects saved before they existed, and validates them', () => {
+    const doc = sampleDoc();
+    const legacy = JSON.parse(JSON.stringify(doc)) as { canvas: Record<string, unknown>; layers: Record<string, unknown>[] };
+    delete legacy.canvas.effects;
+    legacy.layers[0].adjustments = { brightness: 0.1, contrast: 0, saturation: 0, grayscale: false };
+    const parsed = parseProject(legacy);
+    expect(parsed.canvas.effects).toEqual(DEFAULT_EFFECTS);
+    expect(parsed.layers[0]).toMatchObject({ adjustments: { brightness: 0.1, sepia: 0, blur: 0, glow: 0 } });
+    const fx = { ...DEFAULT_EFFECTS, leak: { amount: 0.5, color: '#ff0000', side: 'sideways' } };
+    expect(() => parseProject({ ...doc, canvas: { ...doc.canvas, effects: fx } })).toThrow(ProjectFormatError);
   });
 
   it('drops unknown keys and clamps out-of-range numbers', () => {

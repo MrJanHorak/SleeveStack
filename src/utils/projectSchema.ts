@@ -9,11 +9,14 @@ import {
   type Adjustments,
   BLEND_MODES,
   DEFAULT_ADJUSTMENTS,
+  DEFAULT_EFFECTS,
   type AssetMeta,
   type Background,
   type BlendMode,
   type BrushTool,
+  type CanvasEffects,
   type CanvasSettings,
+  type LeakSide,
   type DrawingLayer,
   type ImageLayer,
   type Layer,
@@ -54,6 +57,10 @@ function id(v: unknown, what: string): string {
 function color(v: unknown, what: string): string {
   return typeof v === 'string' && COLOR.test(v) ? v : fail(`${what} must be a hex colour`);
 }
+/** A number that may be missing (then `fallback`) but, if present, must be valid. */
+function optNum(v: unknown, what: string, min: number, max: number, fallback: number): number {
+  return v === undefined ? fallback : num(v, what, min, max);
+}
 function oneOf<T extends string>(v: unknown, options: readonly T[], what: string): T {
   return options.find((o) => o === v) ?? fail(`${what} has an unsupported value`);
 }
@@ -61,6 +68,7 @@ function oneOf<T extends string>(v: unknown, options: readonly T[], what: string
 const BLENDS = BLEND_MODES.map((b) => b.value) as readonly BlendMode[];
 const BACKINGS: readonly TextBacking[] = ['none', 'dark-pill', 'light-pill', 'dark-strip', 'light-strip'];
 const BRUSH_TOOLS: readonly BrushTool[] = ['pen', 'marker'];
+const LEAK_SIDES: readonly LeakSide[] = ['left', 'right', 'top', 'bottom'];
 const SHAPE_KINDS: readonly ShapeKind[] = ['rect', 'ellipse', 'line'];
 const FONT_STYLES: readonly TextLayer['fontStyle'][] = ['normal', 'bold', 'italic', 'italic bold'];
 
@@ -87,6 +95,11 @@ function parseAdjustments(adj: Obj): Adjustments {
     contrast: typeof adj.contrast === 'number' ? num(adj.contrast, 'contrast', -50, 50) : DEFAULT_ADJUSTMENTS.contrast,
     saturation: typeof adj.saturation === 'number' ? num(adj.saturation, 'saturation', -1, 1) : DEFAULT_ADJUSTMENTS.saturation,
     grayscale: typeof adj.grayscale === 'boolean' ? adj.grayscale : DEFAULT_ADJUSTMENTS.grayscale,
+    sepia: optNum(adj.sepia, 'sepia', 0, 1, DEFAULT_ADJUSTMENTS.sepia),
+    hue: optNum(adj.hue, 'hue', -180, 180, DEFAULT_ADJUSTMENTS.hue),
+    blur: optNum(adj.blur, 'blur', 0, 30, DEFAULT_ADJUSTMENTS.blur),
+    vignette: optNum(adj.vignette, 'vignette', 0, 1, DEFAULT_ADJUSTMENTS.vignette),
+    glow: optNum(adj.glow, 'glow', 0, 1, DEFAULT_ADJUSTMENTS.glow),
   };
 }
 
@@ -221,6 +234,26 @@ function parseCanvas(v: unknown): CanvasSettings {
     background: parseBackground(o.background),
     grain: { enabled: bool(grain.enabled, 'grain.enabled'), amount: num(grain.amount, 'grain.amount', 0, 1) },
     tint: { enabled: bool(tint.enabled, 'tint.enabled'), color: color(tint.color, 'tint.color'), amount: num(tint.amount, 'tint.amount', 0, 1) },
+    effects: parseEffects(o.effects),
+  };
+}
+
+/** Effects arrived after the first release: missing (older projects) means all off. */
+function parseEffects(v: unknown): CanvasEffects {
+  const d = DEFAULT_EFFECTS;
+  if (v === undefined) return structuredClone(d);
+  const o = obj(v, 'canvas.effects');
+  const leak: Obj = isObj(o.leak) ? o.leak : {};
+  return {
+    vignette: optNum(o.vignette, 'vignette', 0, 1, d.vignette),
+    leak: {
+      amount: optNum(leak.amount, 'leak.amount', 0, 1, d.leak.amount),
+      color: leak.color === undefined ? d.leak.color : color(leak.color, 'leak.color'),
+      side: leak.side === undefined ? d.leak.side : oneOf(leak.side, LEAK_SIDES, 'leak.side'),
+    },
+    scanlines: optNum(o.scanlines, 'scanlines', 0, 1, d.scanlines),
+    dust: optNum(o.dust, 'dust', 0, 1, d.dust),
+    halftone: optNum(o.halftone, 'halftone', 0, 1, d.halftone),
   };
 }
 

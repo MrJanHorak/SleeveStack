@@ -28,7 +28,7 @@ function SaveIndicator({ status, savedAt }: { status: SaveStatus; savedAt: numbe
   );
 }
 
-type Pending = 'new' | 'clear' | null;
+type Pending = 'new' | 'clear' | 'save' | null;
 
 export function Toolbar({
   onExport,
@@ -39,6 +39,7 @@ export function Toolbar({
   onClearLocalData,
   onOpenTemplates,
   onOpenHelp,
+  savedTemplateCount = 0,
   compact = false,
 }: {
   /** Phone layout: one overflow menu instead of the full button row. */
@@ -46,7 +47,9 @@ export function Toolbar({
   onExport: () => void;
   saveStatus: SaveStatus;
   savedAt: number | null;
-  onExportBackup: () => void;
+  /** Saved templates in this browser; when > 0, Save backup asks whether to include them. */
+  savedTemplateCount?: number;
+  onExportBackup: (includeTemplates: boolean) => void;
   onImportBackup: (file: File) => void;
   onClearLocalData: () => void;
   onOpenTemplates: () => void;
@@ -55,6 +58,8 @@ export function Toolbar({
   const { state, dispatch } = useEditor();
   const [draftName, setDraftName] = useState<string | null>(null);
   const [pending, setPending] = useState<Pending>(null);
+  const [withTemplates, setWithTemplates] = useState(true);
+  const saveBackup = () => (savedTemplateCount > 0 ? setPending('save') : onExportBackup(false));
   const openRef = useRef<HTMLInputElement>(null);
   const name = draftName ?? state.doc.name;
   const hasLayers = state.doc.layers.length > 0;
@@ -117,11 +122,34 @@ export function Toolbar({
           }}
         />
       )}
+      {pending === 'save' && (
+        <ConfirmDialog
+          title="Save backup"
+          body={
+            <>
+              <p>Downloads a {BUNDLE_EXT} file with your editable layers and original photos.</p>
+              <label className="mt-3 flex cursor-pointer items-start gap-2 rounded-lg bg-white/5 p-2.5 text-neutral-200">
+                <input type="checkbox" className="mt-0.5 accent-[#1ed760]" checked={withTemplates} onChange={(e) => setWithTemplates(e.target.checked)} />
+                <span>
+                  Include my saved templates ({savedTemplateCount})
+                  <span className="block text-xs text-neutral-500">Opening the file adds them to My templates on any device.</span>
+                </span>
+              </label>
+            </>
+          }
+          confirmLabel="Save backup"
+          onCancel={() => setPending(null)}
+          onConfirm={() => {
+            onExportBackup(withTemplates);
+            setPending(null);
+          }}
+        />
+      )}
       {pending === 'clear' && (
         <ConfirmDialog
           danger
           title="Clear local data?"
-          body="Deletes the autosaved draft and all stored images from this browser’s IndexedDB and resets the editor. This can’t be undone. Exported covers and .sleeve backups you downloaded are not affected."
+          body="Deletes the autosaved draft, all stored images and your saved templates from this browser’s IndexedDB and resets the editor. This can’t be undone. Exported covers and .sleeve backups you downloaded are not affected."
           confirmLabel="Clear everything"
           onCancel={() => setPending(null)}
           onConfirm={() => {
@@ -182,7 +210,7 @@ export function Toolbar({
               <MenuItem
                 onSelect={() => {
                   close();
-                  onExportBackup();
+                  saveBackup();
                 }}
               >
                 <Save size={14} /> Save backup
@@ -229,7 +257,7 @@ export function Toolbar({
       <button className="icon-btn" title={`Open project backup (${BUNDLE_EXT})`} onClick={() => openRef.current?.click()}>
         <FolderOpen size={16} />
       </button>
-      <button className="icon-btn" title={`Save project backup (${BUNDLE_EXT}) — editable layers + original images`} onClick={onExportBackup}>
+      <button className="icon-btn" title={`Save project backup (${BUNDLE_EXT}) — editable layers + original images`} onClick={saveBackup}>
         <Save size={16} />
       </button>
       {fileInput}

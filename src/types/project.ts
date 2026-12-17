@@ -58,9 +58,19 @@ export interface Adjustments {
   /** -1..1 → CSS saturate(1 + v); 0 = unchanged, -1 = no colour */
   saturation: number;
   grayscale: boolean;
+  /** 0..1 → CSS sepia(v) */
+  sepia: number;
+  /** -180..180 degrees → CSS hue-rotate */
+  hue: number;
+  /** 0..30 logical px of soft focus (scaled with the stage, so exports match the screen) */
+  blur: number;
+  /** 0..1 dark edges inside the photo frame */
+  vignette: number;
+  /** 0..1 dreamy bloom: a blurred, brightened copy screened over the photo */
+  glow: number;
 }
 
-export const DEFAULT_ADJUSTMENTS: Adjustments = { brightness: 0, contrast: 0, saturation: 0, grayscale: false };
+export const DEFAULT_ADJUSTMENTS: Adjustments = { brightness: 0, contrast: 0, saturation: 0, grayscale: false, sepia: 0, hue: 0, blur: 0, vignette: 0, glow: 0 };
 
 export interface Stroke {
   width: number;
@@ -156,7 +166,32 @@ export interface CanvasSettings {
   background: Background;
   grain: { enabled: boolean; /** 0..1 */ amount: number };
   tint: { enabled: boolean; color: string; /** 0..1 */ amount: number };
+  /** Whole-cover light and texture effects, drawn over every layer (all 0..1, 0 = off). */
+  effects: CanvasEffects;
 }
+
+export type LeakSide = 'left' | 'right' | 'top' | 'bottom';
+
+export interface CanvasEffects {
+  /** Darkened corners. */
+  vignette: number;
+  /** Warm film light leak, screened in from one side. */
+  leak: { amount: number; color: string; side: LeakSide };
+  /** VHS-style horizontal lines. */
+  scanlines: number;
+  /** Film dust specks and scratches. */
+  dust: number;
+  /** Printed dot screen. */
+  halftone: number;
+}
+
+export const DEFAULT_EFFECTS: CanvasEffects = {
+  vignette: 0,
+  leak: { amount: 0, color: '#ff7a2e', side: 'left' },
+  scanlines: 0,
+  dust: 0,
+  halftone: 0,
+};
 
 /** Metadata only — the Blob itself lives in IndexedDB / the runtime cache. */
 export interface AssetMeta {

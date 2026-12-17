@@ -7,11 +7,15 @@ import { setUserTemplates, type Template, type UserTemplateId } from '../utils/t
 
 export interface SavedTemplatesApi {
   templates: Template[];
+  /** Raw stored form (for backups). */
+  saved: SavedTemplate[];
   full: boolean;
   error: string | null;
   save: (doc: Project, label: string) => Promise<Template | null>;
   remove: (id: UserTemplateId) => Promise<void>;
   reload: () => Promise<void>;
+  /** Add templates from a backup; ones already here (same id) are skipped. Returns how many were added. */
+  merge: (incoming: readonly SavedTemplate[]) => Promise<number>;
 }
 
 export function useSavedTemplates(): SavedTemplatesApi {
@@ -80,5 +84,17 @@ export function useSavedTemplates(): SavedTemplatesApi {
     [saved, persist],
   );
 
-  return { templates, full: saved.length >= MAX_SAVED_TEMPLATES, error, save, remove, reload };
+  const merge = useCallback(
+    async (incoming: readonly SavedTemplate[]) => {
+      // Read the latest stored list so two quick imports can't drop each other's templates.
+      const current = await loadSavedTemplates().catch(() => saved);
+      const have = new Set(current.map((t) => t.id));
+      const fresh = incoming.filter((t) => !have.has(t.id)).slice(0, Math.max(0, MAX_SAVED_TEMPLATES - current.length));
+      if (!fresh.length) return 0;
+      return (await persist([...current, ...fresh])) ? fresh.length : 0;
+    },
+    [saved, persist],
+  );
+
+  return { templates, saved, merge, full: saved.length >= MAX_SAVED_TEMPLATES, error, save, remove, reload };
 }

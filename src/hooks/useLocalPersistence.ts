@@ -9,6 +9,7 @@ import type { AssetId, Project } from '../types/project';
 import { downloadBlob, exportFileName } from '../utils/exportCover';
 import { hydrateAsset } from '../utils/imageLoader';
 import { BUNDLE_EXT, createBundle, readBundle } from '../utils/projectBundle';
+import type { SavedTemplate } from '../utils/savedTemplates';
 import { StorageQuotaError, clearDraft, clearLocalData, loadProject, saveProject } from '../utils/storage';
 
 export type SaveStatus = 'restoring' | 'idle' | 'saving' | 'saved' | 'error';
@@ -108,17 +109,43 @@ export function useLocalPersistence() {
     setMessage('Local data cleared. Nothing from this editor is stored in this browser any more.');
   }, [dispatch]);
 
-  const exportBackup = useCallback(async () => {
-    const blob = await createBundle(doc, getBlob);
-    downloadBlob(blob, exportFileName(doc.name, { format: 'png', size: 1080 }).replace(/-1080\.png$/, BUNDLE_EXT));
-  }, [doc, getBlob]);
-
-  const importBackup = useCallback(
-    async (file: File) => {
+  /** Design backup; pass the saved templates to include them in the same file. */
+  const exportBackup = useCallback(
+    async (templates: readonly SavedTemplate[] = []) => {
       try {
-        const { doc: loaded, blobs } = await readBundle(file);
-        await applyLoaded(loaded, blobs);
-        setMessage(null);
+        const blob = await createBundle(doc, getBlob, templates);
+        downloadBlob(blob, exportFileName(doc.name, { format: 'png', size: 1080 }).replace(/-1080\.png$/, BUNDLE_EXT));
+      } catch (e) {
+        setMessage(e instanceof Error ? e.message : 'Could not create the backup.');
+      }
+    },
+    [doc, getBlob],
+  );
+
+  /** Templates-only file (no design, no photos): small, easy to move or share. */
+  const exportTemplates = useCallback(async (templates: readonly SavedTemplate[]) => {
+    const blob = await createBundle(null, getBlob, templates);
+    downloadBlob(blob, `sleevestack-templates${BUNDLE_EXT}`);
+  }, [getBlob]);
+
+  /**
+   * Open a `.sleeve`: templates in it are added via `addTemplates`; a design replaces the current
+   * one unless `templatesOnly` (the gallery's Import templates never touches the canvas).
+   */
+  const importBackup = useCallback(
+    async (file: File, addTemplates?: (t: SavedTemplate[]) => Promise<number>, templatesOnly = false) => {
+      try {
+        const { doc: loaded, blobs, templates } = await readBundle(file);
+        const added = templates.length && addTemplates ? await addTemplates(templates) : 0;
+        if (loaded && !templatesOnly) await applyLoaded(loaded, blobs);
+        const note = templates.length
+          ? added
+            ? `Added ${added} template${added === 1 ? '' : 's'} to My templates.`
+            : 'Its templates are already in My templates (or the 50-template limit is reached).'
+          : templatesOnly
+            ? 'That file has no saved templates.'
+            : null;
+        setMessage(note);
       } catch (e) {
         setMessage(e instanceof Error ? e.message : 'Could not open that file.');
       }
@@ -126,5 +153,5 @@ export function useLocalPersistence() {
     [applyLoaded],
   );
 
-  return { status, savedAt, message, clearMessage: () => setMessage(null), clearAll, exportBackup, importBackup };
+  return { status, savedAt, message, clearMessage: () => setMessage(null), clearAll, exportBackup, exportTemplates, importBackup };
 }

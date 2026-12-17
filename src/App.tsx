@@ -125,7 +125,7 @@ function Workspace() {
         e.preventDefault();
         setDragging(false);
         const backup = [...e.dataTransfer.files].find((f) => f.name.toLowerCase().endsWith(BUNDLE_EXT));
-        if (backup) void persistence.importBackup(backup);
+        if (backup) void persistence.importBackup(backup, savedTemplates.merge);
         else void importFiles(imageFilesFrom(e.dataTransfer));
       }}
     >
@@ -134,8 +134,9 @@ function Workspace() {
         onExport={() => setExportOpen(true)}
         saveStatus={persistence.status}
         savedAt={persistence.savedAt}
-        onExportBackup={() => void persistence.exportBackup()}
-        onImportBackup={(f) => void persistence.importBackup(f)}
+        savedTemplateCount={savedTemplates.saved.length}
+        onExportBackup={(withTemplates) => void persistence.exportBackup(withTemplates ? savedTemplates.saved : [])}
+        onImportBackup={(f) => void persistence.importBackup(f, savedTemplates.merge)}
         onClearLocalData={() => void persistence.clearAll().then(savedTemplates.reload)}
         onOpenTemplates={() => setGalleryOpen(true)}
         onOpenHelp={() => setHelpOpen(true)}
@@ -219,7 +220,12 @@ function Workspace() {
         </div>
       )}
 
-      {galleryOpen && <TemplateGallery onClose={() => setGalleryOpen(false)} saved={savedTemplates} />}
+      {galleryOpen && <TemplateGallery
+          onClose={() => setGalleryOpen(false)}
+          saved={savedTemplates}
+          onExportTemplates={() => void persistence.exportTemplates(savedTemplates.saved)}
+          onImportTemplates={(f) => void persistence.importBackup(f, savedTemplates.merge, true)}
+        />}
       {helpOpen && <HelpDialog touch={window.matchMedia('(pointer: coarse)').matches} onClose={() => setHelpOpen(false)} onOpenTemplates={() => setGalleryOpen(true)} />}
       {exportOpen && <ExportDialog stageRef={stageRef} projectName={state.doc.name} onClose={() => setExportOpen(false)} />}
     </div>

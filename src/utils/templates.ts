@@ -9,6 +9,7 @@
  */
 import { createDrawingLayer, createEmptyProject, createShapeLayer, createTextLayer } from '../state/factories';
 import {
+  type CanvasEffects,
   type CanvasSettings,
   type DrawStroke,
   type DrawingLayer,
@@ -27,6 +28,35 @@ export type UserTemplateId = `user-${string}`;
 export type TemplateId = BuiltinTemplateId | UserTemplateId;
 
 export type BuiltinTemplateId =
+  | 'diner-50s'
+  | 'psych-60s'
+  | 'mod-60s'
+  | 'groovy-70s'
+  | 'disco-70s'
+  | 'memphis-80s'
+  | 'vhs-80s'
+  | 'grunge-90s'
+  | 'rave-90s'
+  | 'emo-00s'
+  | 'burned-cd'
+  | 'indie-10s'
+  | 'vaporwave'
+  | 'rnb'
+  | 'soul'
+  | 'reggae'
+  | 'kpop'
+  | 'house'
+  | 'folk'
+  | 'reggaeton'
+  | 'blues'
+  | 'alt-rock'
+  | 'dnb'
+  | 'ambient'
+  | 'afrobeats'
+  | 'gospel'
+  | 'funk'
+  | 'trap'
+  | 'shoegaze'
   | 'mood-chill'
   | 'mood-hype'
   | 'mood-rainy'
@@ -90,7 +120,7 @@ export type TemplateItem =
   /** Many small marks (confetti, snow, sparkles) as one vector drawing layer. */
   | { kind: 'drawing'; name: string; strokes: DrawStroke[]; props?: Partial<Omit<DrawingLayer, 'id' | 'type' | 'strokes' | 'decoration'>> };
 
-export type TemplateCategory = 'mine' | 'bold' | 'mood' | 'style' | 'music' | 'genre' | 'photo' | 'occasion';
+export type TemplateCategory = 'mine' | 'bold' | 'mood' | 'style' | 'music' | 'genre' | 'decade' | 'photo' | 'occasion';
 
 export const TEMPLATE_CATEGORIES: readonly { id: TemplateCategory; label: string }[] = [
   { id: 'photo', label: 'Photo & film' },
@@ -99,6 +129,7 @@ export const TEMPLATE_CATEGORIES: readonly { id: TemplateCategory; label: string
   { id: 'style', label: 'Aesthetics' },
   { id: 'music', label: 'Music' },
   { id: 'genre', label: 'Genres' },
+  { id: 'decade', label: 'Decades' },
   { id: 'occasion', label: 'Occasions' },
 ];
 
@@ -115,6 +146,7 @@ export interface Template {
 const S = 1080;
 const base = createEmptyProject().canvas;
 const canvas = (patch: Partial<CanvasSettings>): CanvasSettings => ({ ...base, ...patch });
+const fx = (patch: Partial<CanvasEffects>): CanvasEffects => ({ ...structuredClone(base.effects), ...patch });
 const solid = (color: string) => ({ kind: 'solid' as const, color });
 const text = (role: TextRole, props: TextProps): TemplateItem => ({ kind: 'text', role, props: { shadow: false, ...props } });
 const shape = (props: ShapeProps): TemplateItem => ({ kind: 'shape', props });
@@ -230,6 +262,35 @@ function rain(seed: number, n: number, color: string): DrawStroke[] {
     const y = r() * S;
     return pen([x, y, x - 14, y + 44], color, 3, 0.35 + r() * 0.35);
   });
+}
+
+/** Closed 5-point star outline. */
+function star(cx: number, cy: number, r: number): number[] {
+  const pts: number[] = [];
+  for (let i = 0; i <= 10; i++) {
+    const a = ((-90 + i * 36) * Math.PI) / 180;
+    const rr = i % 2 ? r * 0.45 : r;
+    pts.push(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
+  }
+  return pts;
+}
+
+/** A pressed-flower sprig: a stem from (x, y) at `deg` with paired leaves. */
+function sprig(x: number, y: number, len: number, deg: number, color: string): DrawStroke[] {
+  const a = (deg * Math.PI) / 180;
+  const dx = Math.cos(a);
+  const dy = Math.sin(a);
+  const out: DrawStroke[] = [pen([x, y, x + dx * len, y + dy * len], color, 5)];
+  for (let t = 0.25; t < 1; t += 0.18) {
+    const px = x + dx * len * t;
+    const py = y + dy * len * t;
+    const leaf = 34 * (1.1 - t * 0.5);
+    for (const side of [-1, 1]) {
+      const la = a + side * 0.75;
+      out.push(pen([px, py, px + Math.cos(la) * leaf * 0.6 + dx * 6, py + Math.sin(la) * leaf * 0.6 + dy * 6, px + Math.cos(la) * leaf, py + Math.sin(la) * leaf], color, 9));
+    }
+  }
+  return out;
 }
 
 const outside = (cx: number, cy: number, r: number) => (x: number, y: number) => Math.hypot(x - cx, y - cy) < r;
@@ -942,7 +1003,7 @@ export const TEMPLATES: readonly Template[] = [
     category: 'mood',
     label: 'Nostalgia',
     description: 'Faded print with an orange date stamp',
-    canvas: canvas({ background: solid('#e9dcc5'), grain: { enabled: true, amount: 0.35 }, tint: { enabled: true, color: '#b07d48', amount: 0.25 } }),
+    canvas: canvas({ background: solid('#e9dcc5'), grain: { enabled: true, amount: 0.35 }, tint: { enabled: true, color: '#b07d48', amount: 0.25 }, effects: fx({ leak: { amount: 0.35, color: '#ff8a3d', side: 'left' }, dust: 0.2 }) }),
     slots: [{ x: 540, y: 420, width: 700, height: 520, rotation: 2, style: { stroke: { color: '#f7f1e3', width: 26 }, shadow: true, adjustments: { saturation: -0.4, contrast: -10 } } }],
     items: [
       PHOTOS,
@@ -1058,6 +1119,480 @@ export const TEMPLATES: readonly Template[] = [
         'Columns',
         [0, 1].flatMap((col) => Array.from({ length: 5 }, (_, i) => pen([40 + col * 520, 935 + i * 24, (i === 4 ? 340 : 500) + col * 520, 935 + i * 24], '#9a958c', 7))),
       ),
+    ],
+  },
+  // ---------------------------------------------------------------- Decades
+  {
+    id: 'diner-50s',
+    category: 'decade',
+    label: '50s Diner',
+    description: 'Cream and teal, boomerangs, starbursts',
+    canvas: canvas({ background: solid('#f3e9d2'), grain: { enabled: true, amount: 0.2 }, effects: fx({ dust: 0.25 }) }),
+    slots: [{ x: 540, y: 460, width: 540, height: 540, rotation: 0, style: { cornerRadius: 40, stroke: { color: '#fffaf0', width: 18 }, shadow: true, adjustments: { sepia: 0.25, saturation: -0.1 } } }],
+    items: [
+      shape({ name: 'Boomerang', shape: 'ellipse', x: 190, y: 170, width: 300, height: 100, rotation: -25, fill: '#3fb8af', fillEnabled: true, stroke: NO_STROKE }),
+      shape({ name: 'Boomerang', shape: 'ellipse', x: 900, y: 760, width: 260, height: 90, rotation: 30, fill: '#ff8c94', fillEnabled: true, stroke: NO_STROKE }),
+      draw('Starbursts', [...burst(930, 150, 70, '#e94f37'), ...burst(140, 760, 50, '#3fb8af'), ...burst(960, 420, 30, '#e94f37')]),
+      PHOTOS,
+      text('title', { text: 'Rock & Roll', name: 'Title', fontFamily: FONT_SERIF, fontStyle: 'italic bold', fontSizePct: 0.1, color: '#e94f37', align: 'center', x: S / 2, y: 875, width: 1040 }),
+      text('kicker', { text: 'JUKEBOX FAVOURITES · 1955', name: 'Kicker', fontFamily: FONT_SANS, fontStyle: 'bold', fontSizePct: 0.024, color: '#2a9d8f', letterSpacing: 6, align: 'center', x: S / 2, y: 975, width: 1000 }),
+    ],
+  },
+  {
+    id: 'psych-60s',
+    category: 'decade',
+    label: '60s Psychedelic',
+    description: 'Op-art rings in flower-power colours',
+    canvas: canvas({ background: solid('#ff7f11'), grain: { enabled: true, amount: 0.15 } }),
+    slots: [{ x: 540, y: 450, width: 500, height: 500, rotation: 0, style: { cornerRadius: 'circle', stroke: { color: '#ffffff', width: 10 }, adjustments: { hue: 20, saturation: 0.3 } } }],
+    items: [
+      ...['#ff1b8d', '#ffd400', '#7b2cbf', '#00bbf9', '#ff1b8d', '#ffd400'].map((fill, i) =>
+        shape({ name: 'Ring', shape: 'ellipse', x: 540, y: 450, width: 1500 - i * 160, height: 1500 - i * 160, fill, fillEnabled: true, stroke: NO_STROKE }),
+      ),
+      PHOTOS,
+      text('title', { text: 'FAR OUT', name: 'Title', fontFamily: FONT_HEAVY, fontStyle: 'italic bold', fontSizePct: 0.13, color: '#ffffff', align: 'center', x: S / 2, y: 875, width: 1040, shadow: true }),
+      text('kicker', { text: 'flower power · 1967', name: 'Kicker', fontFamily: FONT_HAND, fontStyle: 'bold', fontSizePct: 0.045, color: '#ffffff', align: 'center', x: S / 2, y: 1000, width: 900, shadow: true }),
+    ],
+  },
+  {
+    id: 'mod-60s',
+    category: 'decade',
+    label: '60s Mod',
+    description: 'Target roundel, black & white, sharp type',
+    canvas: canvas({ background: solid('#f5f1e6'), grain: { enabled: true, amount: 0.2 } }),
+    slots: [{ x: 700, y: 560, width: 520, height: 520, rotation: 0, style: { stroke: { color: '#111111', width: 10 }, adjustments: { grayscale: true, contrast: 20 } } }],
+    items: [
+      shape({ name: 'Roundel', shape: 'ellipse', x: 300, y: 320, width: 480, height: 480, fill: '#1d3fbb', fillEnabled: true, stroke: NO_STROKE }),
+      shape({ name: 'Roundel', shape: 'ellipse', x: 300, y: 320, width: 330, height: 330, fill: '#ffffff', fillEnabled: true, stroke: NO_STROKE }),
+      shape({ name: 'Roundel', shape: 'ellipse', x: 300, y: 320, width: 180, height: 180, fill: '#d62828', fillEnabled: true, stroke: NO_STROKE }),
+      PHOTOS,
+      text('title', { text: 'MOD', name: 'Title', fontFamily: FONT_CONDENSED, fontStyle: 'normal', fontSizePct: 0.2, color: '#111111', align: 'center', x: 230, y: 850, width: 400 }),
+      text('kicker', { text: 'NORTHERN SOUL · SKA · BEAT', name: 'Kicker', fontFamily: FONT_MONO, fontStyle: 'bold', fontSizePct: 0.022, color: '#1d3fbb', letterSpacing: 3, align: 'center', x: S / 2, y: 1010, width: 1000 }),
+    ],
+  },
+  {
+    id: 'groovy-70s',
+    category: 'decade',
+    label: '70s Groovy',
+    description: 'Stacked rainbow, warm faded photo',
+    canvas: canvas({ background: solid('#f4e1c1'), grain: { enabled: true, amount: 0.3 }, effects: fx({ dust: 0.15 }) }),
+    slots: [{ x: 690, y: 390, width: 500, height: 500, rotation: 0, style: { cornerRadius: 120, adjustments: { sepia: 0.35, saturation: -0.1 } } }],
+    items: [
+      draw('Rainbow', ['#8c3b1f', '#d9631e', '#f19a24', '#f5c542'].map((c, i) => pen(arc(0, S, 560 - i * 60, 270, 360, 40), c, 62))),
+      PHOTOS,
+      text('title', { text: 'Groovy', name: 'Title', fontFamily: FONT_HEAVY, fontStyle: 'bold', fontSizePct: 0.13, color: '#8c3b1f', align: 'center', x: 720, y: 815, width: 680 }),
+      text('kicker', { text: 'GOOD TIMES · 1974', name: 'Kicker', fontFamily: FONT_SANS, fontStyle: 'bold', fontSizePct: 0.026, color: '#d9631e', letterSpacing: 6, align: 'center', x: 720, y: 920, width: 680 }),
+    ],
+  },
+  {
+    id: 'disco-70s',
+    category: 'decade',
+    label: 'Disco',
+    description: 'Glowing mirror ball, gold and pink',
+    canvas: canvas({ background: { kind: 'gradient', from: '#2b0548', to: '#0b0118', angle: 90 }, effects: fx({ vignette: 0.4, leak: { amount: 0.35, color: '#ff3ea5', side: 'top' } }) }),
+    slots: [{ x: 540, y: 380, width: 440, height: 440, rotation: 0, style: { cornerRadius: 'circle', stroke: { color: '#e6e6f0', width: 8 }, adjustments: { glow: 0.5, contrast: 15 } } }],
+    items: [
+      draw(
+        'Light beams',
+        Array.from({ length: 12 }, (_, i) => {
+          const a = ((i * 30 + 15) * Math.PI) / 180;
+          return pen([540 + Math.cos(a) * 260, 380 + Math.sin(a) * 260, 540 + Math.cos(a) * 760, 380 + Math.sin(a) * 760], i % 2 ? '#ff3ea5' : '#f5c542', 10, 0.35);
+        }),
+      ),
+      shape({ name: 'String', shape: 'line', x: 540, y: 80, width: 160, height: 10, rotation: 90, stroke: { width: 4, color: '#d0d0d8' } }),
+      PHOTOS,
+      draw('Sparkles', [...burst(200, 200, 40, '#f5c542'), ...burst(880, 240, 30, '#ffffff'), ...burst(860, 620, 45, '#f5c542'), ...burst(220, 600, 28, '#ffffff')]),
+      text('title', { text: 'DISCO FEVER', name: 'Title', fontFamily: FONT_SERIF, fontStyle: 'italic bold', fontSizePct: 0.1, color: '#f5c542', align: 'center', x: S / 2, y: 780, width: 1040, shadow: true }),
+      text('kicker', { text: 'saturday night · 1977', name: 'Kicker', fontFamily: FONT_HAND, fontStyle: 'bold', fontSizePct: 0.045, color: '#ff7cc3', align: 'center', x: S / 2, y: 900, width: 900 }),
+    ],
+  },
+  {
+    id: 'memphis-80s',
+    category: 'decade',
+    label: '80s Memphis',
+    description: 'Squiggles, triangles, pastel blocks',
+    canvas: canvas({ background: solid('#fdf0d5') }),
+    slots: [{ x: 560, y: 450, width: 520, height: 520, rotation: -4, style: { stroke: { color: '#111111', width: 12 }, shadow: true, adjustments: { saturation: 0.2 } } }],
+    items: [
+      shape({ name: 'Circle', shape: 'ellipse', x: 230, y: 230, width: 380, height: 380, fill: '#ff8fab', fillEnabled: true, stroke: NO_STROKE }),
+      shape({ name: 'Block', shape: 'rect', x: 860, y: 680, width: 320, height: 320, rotation: 18, fill: '#7bdff2', fillEnabled: true, stroke: NO_STROKE }),
+      draw('Squiggles', [
+        pen(wave(620, 1040, 110, 22, 90), '#111111', 12),
+        pen(zigzag(40, 360, 760, 26, 40), '#ffbe0b', 12),
+        pen([70, 980, 130, 980, 100, 928, 70, 980], '#111111', 8),
+        pen([960, 360, 1030, 360, 995, 300, 960, 360], '#f72585', 8),
+        pen(arc(150, 560, 50, 180, 360), '#3a86ff', 10),
+      ]),
+      scatter('Confetti', 80, 30, (x, y) => (x > 280 && x < 840 && y > 170 && y < 730) || y > 820, (x, y, r, i) => dot(x, y, 10 + Math.round(r() * 8), ['#111111', '#f72585', '#3a86ff', '#ffbe0b'][i % 4])),
+      PHOTOS,
+      text('title', { text: 'TOTALLY RAD', name: 'Title', fontFamily: FONT_HEAVY, fontStyle: 'bold', fontSizePct: 0.09, color: '#111111', align: 'center', x: S / 2, y: 875, width: 1040 }),
+      text('kicker', { text: 'mixtape vol. 1 · 1985', name: 'Kicker', fontFamily: FONT_MONO, fontStyle: 'bold', fontSizePct: 0.026, color: '#f72585', align: 'center', x: S / 2, y: 970, width: 900 }),
+    ],
+  },
+  {
+    id: 'vhs-80s',
+    category: 'decade',
+    label: 'VHS Tape',
+    description: 'Scanlines, on-screen display, rainbow stripes',
+    canvas: canvas({ background: solid('#101010'), grain: { enabled: true, amount: 0.25 }, effects: fx({ scanlines: 0.6, vignette: 0.4 }) }),
+    slots: [{ x: 540, y: 390, width: 1000, height: 620, rotation: 0, style: { adjustments: { blur: 1.5, saturation: 0.25, hue: -8, contrast: 10 } } }],
+    items: [
+      PHOTOS,
+      text('body', { text: '▶ PLAY', name: 'OSD', fontFamily: FONT_MONO, fontStyle: 'bold', fontSizePct: 0.045, color: '#ffffff', align: 'left', x: 260, y: 150, width: 420, shadow: true }),
+      text('body', { text: 'SP 0:00:00', name: 'OSD counter', fontFamily: FONT_MONO, fontStyle: 'bold', fontSizePct: 0.032, color: '#ffffff', align: 'right', x: 800, y: 640, width: 420, shadow: true }),
+      ...['#ff595e', '#ffca3a', '#8ac926', '#1982c4', '#6a4c93'].map((fill, i) =>
+        shape({ name: 'Stripe', shape: 'rect', x: S / 2, y: 755 + i * 16, width: S, height: 14, fill, fillEnabled: true, stroke: NO_STROKE }),
+      ),
+      text('title', { text: 'LATE NIGHT TAPES', name: 'Title', fontFamily: FONT_CONDENSED, fontStyle: 'normal', fontSizePct: 0.1, color: '#ffffff', letterSpacing: 2, align: 'center', x: S / 2, y: 920, width: 1040 }),
+      text('kicker', { text: 'T-120 · SP · HI-FI STEREO', name: 'Kicker', fontFamily: FONT_MONO, fontStyle: 'normal', fontSizePct: 0.024, color: '#bbbbbb', letterSpacing: 4, align: 'center', x: S / 2, y: 1015, width: 1000 }),
+    ],
+  },
+  {
+    id: 'grunge-90s',
+    category: 'decade',
+    label: '90s Grunge',
+    description: 'Photocopied, taped, scribbled on',
+    canvas: canvas({ background: solid('#d9d4c7'), grain: { enabled: true, amount: 0.4 }, effects: fx({ dust: 0.7, halftone: 0.35 }) }),
+    slots: [{ x: 540, y: 430, width: 780, height: 600, rotation: -2, style: { adjustments: { grayscale: true, contrast: 50, brightness: -0.05 } } }],
+    items: [
+      PHOTOS,
+      shape({ name: 'Tape', shape: 'rect', x: 180, y: 140, width: 180, height: 50, rotation: -30, fill: '#efe6c8', fillEnabled: true, opacity: 0.85, stroke: NO_STROKE }),
+      shape({ name: 'Tape', shape: 'rect', x: 905, y: 720, width: 180, height: 50, rotation: -25, fill: '#efe6c8', fillEnabled: true, opacity: 0.85, stroke: NO_STROKE }),
+      draw('Scribble', [pen(zigzag(760, 1000, 115, 18, 22), '#c1121f', 7), pen(arc(150, 700, 60, 0, 330), '#c1121f', 7)]),
+      shape({ name: 'Label', shape: 'rect', x: 540, y: 875, width: 800, height: 130, rotation: 1.5, fill: '#111111', fillEnabled: true, stroke: NO_STROKE }),
+      text('title', { text: 'TEEN ANGST', name: 'Title', fontFamily: FONT_MONO, fontStyle: 'bold', fontSizePct: 0.085, color: '#f2f0ea', letterSpacing: 4, align: 'center', x: 540, y: 875, width: 780, rotation: 1.5 }),
+      text('kicker', { text: 'side A · 1994', name: 'Kicker', fontFamily: FONT_HAND, fontStyle: 'bold', fontSizePct: 0.042, color: '#c1121f', align: 'center', x: 800, y: 1000, width: 440, rotation: -4 }),
+    ],
+  },
+  {
+    id: 'rave-90s',
+    category: 'decade',
+    label: '90s Rave',
+    description: 'Acid green flyer, zigzags, all night',
+    canvas: canvas({ background: solid('#0d0d0d'), grain: { enabled: true, amount: 0.2 }, effects: fx({ halftone: 0.2 }) }),
+    slots: [{ x: 540, y: 480, width: 560, height: 560, rotation: 0, style: { stroke: { color: '#c6ff00', width: 10 }, adjustments: { hue: 90, saturation: 0.5, contrast: 30 } } }],
+    items: [
+      draw('Zigzags', [pen(zigzag(-20, 1100, 70, 24, 40), '#c6ff00', 10), pen(zigzag(-20, 1100, 1050, 24, 40), '#ff2bd6', 10)]),
+      draw('Bursts', [...burst(140, 260, 60, '#ff2bd6'), ...burst(940, 640, 70, '#c6ff00'), ...burst(950, 240, 36, '#ffffff')]),
+      PHOTOS,
+      text('title', { text: 'ACID HOUSE', name: 'Title', fontFamily: FONT_CONDENSED, fontStyle: 'normal', fontSizePct: 0.13, color: '#c6ff00', letterSpacing: 4, align: 'center', x: S / 2, y: 880, width: 1060 }),
+      text('kicker', { text: 'DJs · LIVE PA · TILL 6AM', name: 'Kicker', fontFamily: FONT_MONO, fontStyle: 'bold', fontSizePct: 0.026, color: '#ff2bd6', letterSpacing: 4, align: 'center', x: S / 2, y: 985, width: 1000 }),
+    ],
+  },
+  {
+    id: 'emo-00s',
+    category: 'decade',
+    label: '2000s Emo',
+    description: 'Black and hot pink, stars, scene sparkle',
+    canvas: canvas({ background: solid('#0a0a0a'), grain: { enabled: true, amount: 0.3 }, effects: fx({ vignette: 0.5 }) }),
+    slots: [{ x: 540, y: 440, width: 560, height: 560, rotation: 3, style: { stroke: { color: '#ff2e88', width: 12 }, adjustments: { grayscale: true, contrast: 30 } } }],
+    items: [
+      draw('Stars', [
+        pen(star(150, 170, 70), '#ff2e88', 8),
+        pen(star(930, 230, 50), '#ffffff', 7),
+        pen(star(130, 720, 45), '#ffffff', 7),
+        pen(star(945, 690, 80), '#ff2e88', 8),
+        ...burst(900, 440, 30, '#ffffff'),
+        ...burst(200, 470, 24, '#ff2e88'),
+      ]),
+      PHOTOS,
+      text('title', { text: 'xoxo, heartbreak', name: 'Title', fontFamily: FONT_HAND, fontStyle: 'bold', fontSizePct: 0.07, color: '#ff2e88', align: 'center', x: S / 2, y: 860, width: 1040 }),
+      text('kicker', { text: 'RAWR · MY PLAYLIST 2006', name: 'Kicker', fontFamily: FONT_MONO, fontStyle: 'bold', fontSizePct: 0.024, color: '#ffffff', letterSpacing: 4, align: 'center', x: S / 2, y: 965, width: 1000 }),
+    ],
+  },
+  {
+    id: 'burned-cd',
+    category: 'decade',
+    label: 'Burned CD',
+    description: 'A marker-labelled CD-R and a taped photo',
+    canvas: canvas({ background: solid('#e9edf2'), grain: { enabled: true, amount: 0.12 } }),
+    slots: [{ x: 250, y: 270, width: 380, height: 380, rotation: -8, style: { stroke: { color: '#ffffff', width: 14 }, shadow: true } }],
+    items: [
+      shape({ name: 'Disc', shape: 'ellipse', x: 640, y: 630, width: 860, height: 860, fill: '#d7dde4', fillEnabled: true, shadow: true, stroke: { width: 4, color: '#b8c0c9' } }),
+      draw('Sheen', [pen(arc(640, 630, 330, 200, 250), '#ffd6f0', 40, 0.6), pen(arc(640, 630, 330, 20, 70), '#c8f1ff', 40, 0.6), pen(arc(640, 630, 260, 205, 245), '#fff3c4', 30, 0.6)]),
+      shape({ name: 'Hub', shape: 'ellipse', x: 640, y: 630, width: 300, height: 300, fill: '#eef1f4', fillEnabled: true, stroke: { width: 3, color: '#c3cad2' } }),
+      shape({ name: 'Hole', shape: 'ellipse', x: 640, y: 630, width: 120, height: 120, fill: '#e9edf2', fillEnabled: true, stroke: { width: 3, color: '#c3cad2' } }),
+      PHOTOS,
+      shape({ name: 'Tape', shape: 'rect', x: 250, y: 85, width: 150, height: 44, rotation: -8, fill: '#f4ecd0', fillEnabled: true, opacity: 0.85, stroke: NO_STROKE }),
+      text('title', { text: 'summer mix 03', name: 'Title', fontFamily: FONT_HAND, fontStyle: 'bold', fontSizePct: 0.06, color: '#1d3557', align: 'center', x: 640, y: 870, width: 640, rotation: -6 }),
+      text('kicker', { text: 'DO NOT SCRATCH!!', name: 'Kicker', fontFamily: FONT_HAND, fontStyle: 'bold', fontSizePct: 0.034, color: '#d62828', align: 'center', x: 660, y: 945, width: 520, rotation: -6 }),
+    ],
+  },
+  {
+    id: 'indie-10s',
+    category: 'decade',
+    label: '2010s Indie',
+    description: 'Hazy full-bleed photo, thin triangle',
+    canvas: canvas({ background: solid('#f2ede4'), grain: { enabled: true, amount: 0.25 }, effects: fx({ leak: { amount: 0.5, color: '#ff9e5e', side: 'right' } }) }),
+    slots: [{ x: 540, y: 540, width: 1080, height: 1080, rotation: 0, style: { adjustments: { glow: 0.4, sepia: 0.2, saturation: -0.2, brightness: 0.05 } } }],
+    items: [
+      PHOTOS,
+      draw('Triangle', [pen([540, 260, 760, 640, 320, 640, 540, 260], '#ffffff', 5)]),
+      text('title', { text: 'WILD HEARTS', name: 'Title', fontFamily: FONT_SANS, fontStyle: 'normal', fontSizePct: 0.045, color: '#ffffff', letterSpacing: 20, align: 'center', x: S / 2, y: 820, width: 1000, shadow: true }),
+      text('kicker', { text: 'a playlist', name: 'Kicker', fontFamily: FONT_SERIF, fontStyle: 'italic', fontSizePct: 0.035, color: '#ffffff', align: 'center', x: S / 2, y: 895, width: 800, shadow: true }),
+    ],
+  },
+  {
+    id: 'vaporwave',
+    category: 'decade',
+    label: 'Vaporwave',
+    description: 'Pastel gradient, a retro window, grid floor',
+    canvas: canvas({ background: { kind: 'gradient', from: '#ff71ce', to: '#01cdfe', angle: 90 }, effects: fx({ scanlines: 0.3 }) }),
+    slots: [{ x: 540, y: 430, width: 460, height: 420, rotation: 0, style: { stroke: { color: '#ffffff', width: 6 }, adjustments: { hue: -30, saturation: 0.2 } } }],
+    items: [
+      shape({ name: 'Sun', shape: 'ellipse', x: 540, y: 470, width: 620, height: 620, fill: '#fffb96', fillEnabled: true, opacity: 0.85, stroke: NO_STROKE }),
+      draw('Grid', retroGrid(700, '#ffffff')),
+      PHOTOS,
+      shape({ name: 'Window bar', shape: 'rect', x: 540, y: 203, width: 460, height: 34, fill: '#c0c0c0', fillEnabled: true, stroke: { width: 3, color: '#ffffff' } }),
+      text('body', { text: 'aesthetic.exe', name: 'Window title', fontFamily: FONT_MONO, fontStyle: 'bold', fontSizePct: 0.02, color: '#111111', align: 'left', x: 520, y: 203, width: 400 }),
+      text('title', { text: 'V A P O R', name: 'Title', fontFamily: FONT_HEAVY, fontStyle: 'italic bold', fontSizePct: 0.09, color: '#ffffff', letterSpacing: 6, align: 'center', x: S / 2, y: 820, width: 1040, shadow: true }),
+      text('kicker', { text: '夢 · 1995', name: 'Kicker', fontFamily: FONT_SANS, fontStyle: 'bold', fontSizePct: 0.03, color: '#ffffff', letterSpacing: 10, align: 'center', x: S / 2, y: 930, width: 800, shadow: true }),
+    ],
+  },
+  // ---------------------------------------------------------------- More genres
+  {
+    id: 'rnb',
+    category: 'genre',
+    label: 'R&B',
+    description: 'Satin purple, golden arch, slow jams',
+    canvas: canvas({ background: { kind: 'gradient', from: '#3a0d4f', to: '#120318', angle: 135 }, grain: { enabled: true, amount: 0.12 }, effects: fx({ vignette: 0.35 }) }),
+    slots: [{ x: 540, y: 470, width: 560, height: 740, rotation: 0, style: { cornerRadius: 280, stroke: { color: '#d4af37', width: 5 }, adjustments: { glow: 0.35, sepia: 0.1 } } }],
+    items: [
+      PHOTOS,
+      text('title', { text: 'after hours', name: 'Title', fontFamily: FONT_SERIF, fontStyle: 'italic', fontSizePct: 0.09, color: '#f3d9a4', align: 'center', x: S / 2, y: 930, width: 1000 }),
+      text('kicker', { text: 'SLOW JAMS · R&B', name: 'Kicker', fontFamily: FONT_SANS, fontStyle: 'normal', fontSizePct: 0.022, color: '#d4af37', letterSpacing: 10, align: 'center', x: S / 2, y: 1025, width: 900 }),
+    ],
+  },
+  {
+    id: 'soul',
+    category: 'genre',
+    label: 'Soul',
+    description: 'Warm stripes and a vintage record label feel',
+    canvas: canvas({ background: solid('#e8d9b5'), grain: { enabled: true, amount: 0.3 }, effects: fx({ dust: 0.3 }) }),
+    slots: [{ x: 540, y: 420, width: 560, height: 560, rotation: 0, style: { adjustments: { sepia: 0.4, contrast: 10 } } }],
+    items: [
+      ...(
+        [
+          [60, '#c4581d'],
+          [115, '#e89f2c'],
+          [170, '#7a2e0e'],
+          [910, '#7a2e0e'],
+          [965, '#e89f2c'],
+          [1020, '#c4581d'],
+        ] as const
+      ).map(([x, fill]) => shape({ name: 'Stripe', shape: 'rect', x, y: S / 2, width: 40, height: S, fill, fillEnabled: true, stroke: NO_STROKE })),
+      PHOTOS,
+      text('title', { text: 'Sweet Soul', name: 'Title', fontFamily: FONT_HEAVY, fontStyle: 'italic bold', fontSizePct: 0.095, color: '#7a2e0e', align: 'center', x: S / 2, y: 840, width: 700 }),
+      text('kicker', { text: 'STEREO · 33⅓ RPM', name: 'Kicker', fontFamily: FONT_MONO, fontStyle: 'bold', fontSizePct: 0.026, color: '#c4581d', letterSpacing: 4, align: 'center', x: S / 2, y: 945, width: 700 }),
+    ],
+  },
+  {
+    id: 'reggae',
+    category: 'genre',
+    label: 'Reggae',
+    description: 'Red, gold and green bands, round photo',
+    canvas: canvas({ background: solid('#121212'), grain: { enabled: true, amount: 0.2 } }),
+    slots: [{ x: 540, y: 470, width: 520, height: 520, rotation: 0, style: { cornerRadius: 'circle', stroke: { color: '#121212', width: 14 } } }],
+    items: [
+      ...['#d62828', '#fcbf49', '#1b8a3a'].map((fill, i) => shape({ name: 'Band', shape: 'rect', x: S / 2, y: 180 + i * 360, width: S, height: 360, fill, fillEnabled: true, stroke: NO_STROKE })),
+      PHOTOS,
+      text('title', { text: 'IRIE VIBES', name: 'Title', fontFamily: FONT_HEAVY, fontStyle: 'bold', fontSizePct: 0.1, color: '#ffffff', align: 'center', x: S / 2, y: 880, width: 1040, shadow: true }),
+      text('kicker', { text: 'roots · dub · rocksteady', name: 'Kicker', fontFamily: FONT_HAND, fontStyle: 'bold', fontSizePct: 0.042, color: '#ffffff', align: 'center', x: S / 2, y: 990, width: 900, shadow: true }),
+    ],
+  },
+  {
+    id: 'kpop',
+    category: 'genre',
+    label: 'K-pop',
+    description: 'Candy gradient, photocard frame, stickers',
+    canvas: canvas({ background: { kind: 'gradient', from: '#ff9ad5', to: '#9ad0ff', angle: 45 } }),
+    slots: [{ x: 540, y: 450, width: 500, height: 640, rotation: 0, style: { cornerRadius: 40, stroke: { color: '#ffffff', width: 14 }, shadow: true, adjustments: { glow: 0.2, brightness: 0.05 } } }],
+    items: [
+      PHOTOS,
+      draw('Stickers', [pen(heart(860, 170, 90), '#ff2d95', 10), pen(heart(200, 700, 70), '#ffffff', 9), pen(star(190, 200, 55), '#ffffff', 8), ...burst(880, 620, 40, '#ffffff'), ...burst(150, 430, 26, '#ff2d95')]),
+      text('body', { text: '사랑해', name: 'Sticker text', fontFamily: FONT_SANS, fontStyle: 'bold', fontSizePct: 0.04, color: '#ff2d95', align: 'center', x: 870, y: 400, width: 260, rotation: 10 }),
+      text('title', { text: 'BIAS LIST', name: 'Title', fontFamily: FONT_HEAVY, fontStyle: 'italic bold', fontSizePct: 0.1, color: '#ffffff', align: 'center', x: S / 2, y: 885, width: 1040, shadow: true }),
+      text('kicker', { text: 'comeback season ♡', name: 'Kicker', fontFamily: FONT_HAND, fontStyle: 'bold', fontSizePct: 0.042, color: '#7b2cbf', align: 'center', x: S / 2, y: 990, width: 900 }),
+    ],
+  },
+  {
+    id: 'house',
+    category: 'genre',
+    label: 'House / EDM',
+    description: 'Neon equalizer under a glowing photo',
+    canvas: canvas({ background: solid('#05010f'), effects: fx({ vignette: 0.3 }) }),
+    slots: [{ x: 540, y: 340, width: 500, height: 500, rotation: 0, style: { cornerRadius: 'circle', stroke: { color: '#00f5ff', width: 8 }, adjustments: { glow: 0.4, contrast: 15 } } }],
+    items: [
+      draw(
+        'Equalizer',
+        Array.from({ length: 19 }, (_, i) => {
+          const h = 40 + Math.abs(Math.sin(i * 1.7) * 120) + (i % 3) * 12;
+          return pen([42 + i * 55, 1030, 42 + i * 55, 1030 - h], i % 2 ? '#ff2bd6' : '#00f5ff', 30);
+        }),
+      ),
+      PHOTOS,
+      text('title', { text: 'PEAK TIME', name: 'Title', fontFamily: FONT_CONDENSED, fontStyle: 'normal', fontSizePct: 0.11, color: '#ffffff', letterSpacing: 4, align: 'center', x: S / 2, y: 685, width: 1040, shadow: true }),
+      text('kicker', { text: 'house · techno · til sunrise', name: 'Kicker', fontFamily: FONT_MONO, fontStyle: 'bold', fontSizePct: 0.026, color: '#ff2bd6', letterSpacing: 3, align: 'center', x: S / 2, y: 780, width: 1000 }),
+    ],
+  },
+  {
+    id: 'folk',
+    category: 'genre',
+    label: 'Indie Folk',
+    description: 'Paper, pressed-flower sprigs, soft serif',
+    canvas: canvas({ background: solid('#efe8d8'), grain: { enabled: true, amount: 0.3 }, effects: fx({ leak: { amount: 0.2, color: '#ffb86b', side: 'left' } }) }),
+    slots: [{ x: 540, y: 420, width: 580, height: 580, rotation: 0, style: { adjustments: { sepia: 0.2, saturation: -0.2 } } }],
+    items: [
+      PHOTOS,
+      draw('Sprigs', [...sprig(120, 1030, 260, -70, '#5f6f52'), ...sprig(960, 1030, 230, -110, '#5f6f52'), ...sprig(930, 110, 160, 120, '#8a9a5b')]),
+      text('title', { text: 'campfire songs', name: 'Title', fontFamily: FONT_SERIF, fontStyle: 'italic', fontSizePct: 0.08, color: '#3d4a3d', align: 'center', x: S / 2, y: 840, width: 1000 }),
+      text('kicker', { text: 'ACOUSTIC · FOLK · AMERICANA', name: 'Kicker', fontFamily: FONT_SANS, fontStyle: 'normal', fontSizePct: 0.022, color: '#7a6a53', letterSpacing: 6, align: 'center', x: S / 2, y: 935, width: 900 }),
+    ],
+  },
+  {
+    id: 'reggaeton',
+    category: 'genre',
+    label: 'Reggaeton',
+    description: 'Hot pink to orange, tilted photo, big type',
+    canvas: canvas({ background: { kind: 'gradient', from: '#ff006e', to: '#ffbe0b', angle: 90 }, grain: { enabled: true, amount: 0.12 } }),
+    slots: [{ x: 560, y: 440, width: 620, height: 620, rotation: 6, style: { stroke: { color: '#111111', width: 14 }, adjustments: { contrast: 20, saturation: 0.2 } } }],
+    items: [
+      PHOTOS,
+      draw('Sparks', [...burst(150, 170, 60, '#ffffff'), ...burst(950, 760, 50, '#ffffff')]),
+      text('title', { text: 'FUEGO', name: 'Title', fontFamily: FONT_HEAVY, fontStyle: 'italic bold', fontSizePct: 0.16, color: '#111111', align: 'center', x: S / 2, y: 880, width: 1040, rotation: -4 }),
+      text('kicker', { text: 'REGGAETÓN · DEMBOW · LATIN', name: 'Kicker', fontFamily: FONT_MONO, fontStyle: 'bold', fontSizePct: 0.026, color: '#ffffff', letterSpacing: 3, align: 'center', x: S / 2, y: 1010, width: 1000 }),
+    ],
+  },
+  {
+    id: 'blues',
+    category: 'genre',
+    label: 'Blues',
+    description: 'Midnight blue wash over black & white',
+    canvas: canvas({ background: solid('#0b2545'), grain: { enabled: true, amount: 0.25 }, effects: fx({ vignette: 0.4, dust: 0.2 }) }),
+    slots: [{ x: 540, y: 410, width: 700, height: 680, rotation: 0, style: { adjustments: { grayscale: true, contrast: 20 } } }],
+    items: [
+      PHOTOS,
+      shape({ name: 'Blue wash', shape: 'rect', x: 540, y: 410, width: 700, height: 680, fill: '#3e7cb1', fillEnabled: true, blendMode: 'multiply', stroke: NO_STROKE }),
+      text('title', { text: 'Midnight Blues', name: 'Title', fontFamily: FONT_SERIF, fontStyle: 'italic bold', fontSizePct: 0.085, color: '#e0ecf7', align: 'center', x: S / 2, y: 875, width: 1000 }),
+      text('kicker', { text: 'DELTA · CHICAGO · ELECTRIC', name: 'Kicker', fontFamily: FONT_SANS, fontStyle: 'normal', fontSizePct: 0.022, color: '#8db3d9', letterSpacing: 8, align: 'center', x: S / 2, y: 975, width: 1000 }),
+    ],
+  },
+  {
+    id: 'alt-rock',
+    category: 'genre',
+    label: 'Alt Rock',
+    description: 'Gritty photo over a red block',
+    canvas: canvas({ background: solid('#1a1a1a'), grain: { enabled: true, amount: 0.3 }, effects: fx({ halftone: 0.25 }) }),
+    slots: [{ x: 540, y: 380, width: 1080, height: 760, rotation: 0, style: { adjustments: { grayscale: true, contrast: 40 } } }],
+    items: [
+      PHOTOS,
+      shape({ name: 'Red block', shape: 'rect', x: S / 2, y: 920, width: S, height: 320, fill: '#e63946', fillEnabled: true, stroke: NO_STROKE }),
+      text('title', { text: 'LOUD QUIET LOUD', name: 'Title', fontFamily: FONT_CONDENSED, fontStyle: 'normal', fontSizePct: 0.1, color: '#111111', letterSpacing: 2, align: 'center', x: S / 2, y: 885, width: 1040 }),
+      text('kicker', { text: 'ALT · INDIE ROCK · 90s–NOW', name: 'Kicker', fontFamily: FONT_MONO, fontStyle: 'bold', fontSizePct: 0.026, color: '#111111', letterSpacing: 4, align: 'center', x: S / 2, y: 990, width: 1000 }),
+    ],
+  },
+  {
+    id: 'dnb',
+    category: 'genre',
+    label: 'Drum & Bass',
+    description: 'Toxic green, speed lines, 174 BPM',
+    canvas: canvas({ background: solid('#0a0f0d'), effects: fx({ scanlines: 0.25 }) }),
+    slots: [{ x: 560, y: 420, width: 620, height: 620, rotation: 0, style: { adjustments: { grayscale: true, contrast: 40 } } }],
+    items: [
+      draw('Speed lines', Array.from({ length: 14 }, (_, i) => pen([20, 140 + i * 42, 120 + ((i * 53) % 190), 140 + i * 42], '#39ff14', 6, 0.8))),
+      PHOTOS,
+      shape({ name: 'Green wash', shape: 'rect', x: 560, y: 420, width: 620, height: 620, fill: '#39ff14', fillEnabled: true, blendMode: 'multiply', stroke: NO_STROKE }),
+      text('title', { text: '174 BPM', name: 'Title', fontFamily: FONT_HEAVY, fontStyle: 'italic bold', fontSizePct: 0.14, color: '#39ff14', align: 'center', x: S / 2, y: 870, width: 1040 }),
+      text('kicker', { text: 'jungle · liquid · neuro', name: 'Kicker', fontFamily: FONT_MONO, fontStyle: 'bold', fontSizePct: 0.026, color: '#ffffff', letterSpacing: 4, align: 'center', x: S / 2, y: 985, width: 1000 }),
+    ],
+  },
+  {
+    id: 'ambient',
+    category: 'genre',
+    label: 'Ambient',
+    description: 'Misty rings around a soft-focus circle',
+    canvas: canvas({ background: { kind: 'gradient', from: '#cfd9df', to: '#e2ebf0', angle: 90 }, grain: { enabled: true, amount: 0.15 } }),
+    slots: [{ x: 540, y: 440, width: 380, height: 380, rotation: 0, style: { cornerRadius: 'circle', adjustments: { blur: 3, glow: 0.3, saturation: -0.3 } } }],
+    items: [
+      draw('Rings', [260, 330, 400].map((r, i) => pen(arc(540, 440, r, 0, 360, 72), '#ffffff', 4, 0.7 - i * 0.15))),
+      PHOTOS,
+      text('title', { text: 'drift', name: 'Title', fontFamily: FONT_SERIF, fontStyle: 'italic', fontSizePct: 0.08, color: '#5c6b77', letterSpacing: 10, align: 'center', x: S / 2, y: 900, width: 900 }),
+      text('kicker', { text: 'AMBIENT · DRONE · SLEEP', name: 'Kicker', fontFamily: FONT_SANS, fontStyle: 'normal', fontSizePct: 0.02, color: '#8a99a6', letterSpacing: 10, align: 'center', x: S / 2, y: 985, width: 900 }),
+    ],
+  },
+  {
+    id: 'afrobeats',
+    category: 'genre',
+    label: 'Afrobeats',
+    description: 'Sunset orange with woven zigzag borders',
+    canvas: canvas({ background: solid('#ff7b00'), grain: { enabled: true, amount: 0.15 } }),
+    slots: [{ x: 540, y: 470, width: 560, height: 560, rotation: 0, style: { cornerRadius: 'circle', stroke: { color: '#ffd60a', width: 14 }, adjustments: { saturation: 0.2 } } }],
+    items: [
+      draw('Woven borders', [pen(zigzag(-20, 1100, 55, 22, 40), '#1b1b1b', 14), pen(zigzag(-20, 1100, 105, 22, 40), '#008751', 14), pen(zigzag(-20, 1100, 1040, 22, 40), '#1b1b1b', 14)]),
+      PHOTOS,
+      text('title', { text: 'AFRO VIBES', name: 'Title', fontFamily: FONT_HEAVY, fontStyle: 'bold', fontSizePct: 0.1, color: '#1b1b1b', align: 'center', x: S / 2, y: 860, width: 1040 }),
+      text('kicker', { text: 'afrobeats · amapiano · highlife', name: 'Kicker', fontFamily: FONT_MONO, fontStyle: 'bold', fontSizePct: 0.024, color: '#ffffff', letterSpacing: 2, align: 'center', x: S / 2, y: 960, width: 1000 }),
+    ],
+  },
+  {
+    id: 'gospel',
+    category: 'genre',
+    label: 'Gospel',
+    description: 'Golden light rays through an arched window',
+    canvas: canvas({ background: { kind: 'gradient', from: '#fff4d6', to: '#f6c56b', angle: 90 }, effects: fx({ leak: { amount: 0.3, color: '#ffd27f', side: 'top' } }) }),
+    slots: [{ x: 540, y: 500, width: 520, height: 660, rotation: 0, style: { cornerRadius: 260, stroke: { color: '#ffffff', width: 10 }, adjustments: { glow: 0.3 } } }],
+    items: [
+      draw(
+        'Rays',
+        Array.from({ length: 11 }, (_, i) => {
+          const a = ((20 + i * 14) * Math.PI) / 180;
+          return pen([540, -40, 540 + Math.cos(a) * 1300, -40 + Math.sin(a) * 1300], '#ffffff', 34, 0.35);
+        }),
+      ),
+      PHOTOS,
+      text('kicker', { text: 'CHOIR · GOSPEL · PRAISE', name: 'Kicker', fontFamily: FONT_SANS, fontStyle: 'bold', fontSizePct: 0.022, color: '#8a5a00', letterSpacing: 8, align: 'center', x: S / 2, y: 95, width: 900 }),
+      text('title', { text: 'Sunday Praise', name: 'Title', fontFamily: FONT_SERIF, fontStyle: 'bold', fontSizePct: 0.08, color: '#6b3e00', align: 'center', x: S / 2, y: 935, width: 1000 }),
+    ],
+  },
+  {
+    id: 'funk',
+    category: 'genre',
+    label: 'Funk',
+    description: 'Purple with bouncing orange and pink waves',
+    canvas: canvas({ background: solid('#3d0066'), grain: { enabled: true, amount: 0.15 } }),
+    slots: [{ x: 540, y: 430, width: 540, height: 540, rotation: 0, style: { cornerRadius: 'circle', stroke: { color: '#ffbe0b', width: 12 } } }],
+    items: [
+      draw('Waves', [pen(wave(-20, 1100, 260, 40, 360), '#fb5607', 50), pen(wave(-20, 1100, 340, 40, 360), '#ff006e', 50), pen(wave(-20, 1100, 420, 40, 360), '#ffbe0b', 50)]),
+      PHOTOS,
+      text('title', { text: 'GET FUNKY', name: 'Title', fontFamily: FONT_HEAVY, fontStyle: 'italic bold', fontSizePct: 0.11, color: '#ffbe0b', align: 'center', x: S / 2, y: 870, width: 1040, shadow: true }),
+      text('kicker', { text: 'bass · brass · groove', name: 'Kicker', fontFamily: FONT_HAND, fontStyle: 'bold', fontSizePct: 0.045, color: '#ff7cab', align: 'center', x: S / 2, y: 980, width: 900 }),
+    ],
+  },
+  {
+    id: 'trap',
+    category: 'genre',
+    label: 'Trap',
+    description: 'Dark, moody photo and heavy chrome type',
+    canvas: canvas({ background: solid('#0b0b0b'), grain: { enabled: true, amount: 0.3 }, effects: fx({ vignette: 0.5 }) }),
+    slots: [{ x: 540, y: 420, width: 760, height: 760, rotation: 0, style: { adjustments: { grayscale: true, contrast: 30, brightness: -0.1 } } }],
+    items: [
+      PHOTOS,
+      shape({ name: 'Purple wash', shape: 'rect', x: 540, y: 420, width: 760, height: 760, fill: '#7209b7', fillEnabled: true, blendMode: 'multiply', opacity: 0.6, stroke: NO_STROKE }),
+      text('title', { text: 'NO CAP', name: 'Title', fontFamily: FONT_HEAVY, fontStyle: 'bold', fontSizePct: 0.14, color: '#e5e5e5', letterSpacing: -2, align: 'center', x: S / 2, y: 895, width: 1040, shadow: true }),
+      text('kicker', { text: 'trap · drill · 808s', name: 'Kicker', fontFamily: FONT_MONO, fontStyle: 'bold', fontSizePct: 0.024, color: '#c77dff', letterSpacing: 4, align: 'center', x: S / 2, y: 1010, width: 1000 }),
+    ],
+  },
+  {
+    id: 'shoegaze',
+    category: 'genre',
+    label: 'Shoegaze',
+    description: 'Blurred, glowing, pink-washed full bleed',
+    canvas: canvas({ background: solid('#ffb3c6'), grain: { enabled: true, amount: 0.35 }, effects: fx({ leak: { amount: 0.4, color: '#ff5d8f', side: 'left' } }) }),
+    slots: [{ x: 540, y: 540, width: 1080, height: 1080, rotation: 0, style: { adjustments: { blur: 8, glow: 0.6, hue: -20, saturation: -0.1 } } }],
+    items: [
+      PHOTOS,
+      text('title', { text: 'wall of sound', name: 'Title', fontFamily: FONT_SERIF, fontStyle: 'italic', fontSizePct: 0.075, color: '#ffffff', align: 'center', x: S / 2, y: 520, width: 1000, shadow: true }),
+      text('kicker', { text: 'SHOEGAZE · DREAM POP', name: 'Kicker', fontFamily: FONT_SANS, fontStyle: 'normal', fontSizePct: 0.022, color: '#ffffff', letterSpacing: 10, align: 'center', x: S / 2, y: 610, width: 900, shadow: true }),
     ],
   },
 ];

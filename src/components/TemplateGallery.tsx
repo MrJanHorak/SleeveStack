@@ -2,10 +2,11 @@
  * Template gallery: full design templates (replace text/shapes, keep photos + drawings, carry the
  * title over) and plain photo layouts (only move photos). Both are one undo step.
  */
-import { BookmarkPlus, Check, Trash2, X } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { BookmarkPlus, Check, Download, Trash2, Upload, X } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { SavedTemplatesApi } from '../hooks/useSavedTemplates';
 import { useEditor } from '../state/editorContext';
+import { BUNDLE_EXT } from '../utils/projectBundle';
 import { LAYOUTS, layoutSlots, type LayoutId } from '../utils/layouts';
 import { keptLayerCount, MAX_LABEL } from '../utils/savedTemplates';
 import { TEMPLATE_CATEGORIES, TEMPLATES, buildTemplate, type Template, type TemplateCategory, type UserTemplateId } from '../utils/templates';
@@ -155,7 +156,20 @@ function SaveCard({ api, open, setOpen }: { api: SavedTemplatesApi; open: boolea
   );
 }
 
-export function TemplateGallery({ onClose, saved }: { onClose: () => void; saved: SavedTemplatesApi }) {
+export function TemplateGallery({
+  onClose,
+  saved,
+  onExportTemplates,
+  onImportTemplates,
+}: {
+  onClose: () => void;
+  saved: SavedTemplatesApi;
+  /** Download every saved template as a small templates-only .sleeve file. */
+  onExportTemplates: () => void;
+  /** Add the templates from a .sleeve file (never changes the current design). */
+  onImportTemplates: (file: File) => void;
+}) {
+  const importRef = useRef<HTMLInputElement>(null);
   const { state, dispatch } = useEditor();
   const [category, setCategory] = useState<TemplateCategory | 'all'>('all');
   const [saving, setSaving] = useState(false);
@@ -230,7 +244,26 @@ export function TemplateGallery({ onClose, saved }: { onClose: () => void; saved
           {saved.error && <p className="mb-3 rounded-md bg-red-500/15 px-3 py-2 text-xs text-red-200">{saved.error}</p>}
           {category === 'mine' && (
             <section className="mb-5">
-              <p className="mb-2 text-[11px] text-neutral-500">Saved only in this browser. Not part of exports or .sleeve backups; removed by “Clear local data”.</p>
+              <div className="mb-3 flex flex-wrap items-center gap-2">
+                <p className="mr-auto text-[11px] text-neutral-500">Kept in this browser. Move them with a {BUNDLE_EXT} file; “Clear local data” removes them.</p>
+                <button className="btn px-2.5 py-1 text-xs" title="Add templates from a .sleeve file (your current design is not changed)" onClick={() => importRef.current?.click()}>
+                  <Upload size={13} /> Import
+                </button>
+                <button className="btn px-2.5 py-1 text-xs" disabled={!mine.length} title="Download your templates as a small .sleeve file (no photos)" onClick={onExportTemplates}>
+                  <Download size={13} /> Export all
+                </button>
+                <input
+                  ref={importRef}
+                  type="file"
+                  hidden
+                  accept={`${BUNDLE_EXT},.zip,application/zip`}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) onImportTemplates(f);
+                    e.target.value = '';
+                  }}
+                />
+              </div>
               <div className={GRID}>
                 <SaveCard api={saved} open={saving} setOpen={setSaving} />
                 {mine.map((t) => (

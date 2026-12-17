@@ -5,29 +5,86 @@ import { useAsset } from '../../state/assetCache';
 import type { Adjustments, ImageLayer } from '../../types/project';
 import type { NodeHandlers } from './types';
 
-/** CSS filter string for the native canvas `ctx.filter` (empty = no adjustments). */
+/** CSS filter string for the native canvas `ctx.filter` (empty = no adjustments). Blur is added at draw time. */
 export function adjustmentFilter(a: Adjustments): string {
   const parts: string[] = [];
   if (a.brightness) parts.push(`brightness(${(1 + a.brightness).toFixed(3)})`);
   if (a.contrast) parts.push(`contrast(${(1 + a.contrast / 100).toFixed(3)})`);
   if (a.saturation) parts.push(`saturate(${(1 + a.saturation).toFixed(3)})`);
   if (a.grayscale) parts.push('grayscale(1)');
+  if (a.sepia) parts.push(`sepia(${a.sepia.toFixed(3)})`);
+  if (a.hue) parts.push(`hue-rotate(${Math.round(a.hue)}deg)`);
   return parts.join(' ');
+}
+
+/** Safari < 18 has no `ctx.filter`: blur/glow are skipped there rather than drawn wrong. */
+const FILTER_SUPPORTED = typeof document !== 'undefined' && typeof document.createElement('canvas').getContext('2d')?.filter === 'string';
+
+interface SceneFx {
+  filter: string;
+  blur: number;
+  vignette: number;
+  glow: number;
 }
 
 /**
  * Draw with high-quality smoothing (Konva defaults to 'low' when downscaling) and apply
  * adjustments via the native canvas filter. Because the filter runs at draw time, exports at any
- * pixelRatio get full-resolution adjustments without node caching.
+ * pixelRatio get full-resolution adjustments without node caching. Filter lengths (blur) are in
+ * device pixels, so they are scaled by the current transform to stay the same in logical space.
  */
-function makeImageScene(filter: string) {
+function makeImageScene({ filter, blur, vignette, glow }: SceneFx) {
   return (ctx: Konva.Context, shape: Konva.Shape): void => {
     const native = ctx._context;
+    const image = shape as Konva.Image;
+    const w = image.width();
+    const h = image.height();
     native.imageSmoothingQuality = 'high';
-    const prev = native.filter;
-    if (filter) native.filter = filter;
-    (shape as Konva.Image)._sceneFunc(ctx);
-    if (filter) native.filter = prev;
+    const m = native.getTransform();
+    const px = Math.hypot(m.a, m.b);
+    const soft = FILTER_SUPPORTED && blur > 0;
+    const bloom = FILTER_SUPPORTED && glow > 0;
+    native.save();
+    if (soft || bloom) {
+      native.beginPath();
+      native.rect(0, 0, w, h);
+      native.clip();
+    }
+    const base = [filter, soft ? `blur(${(blur * px).toFixed(2)}px)` : ''].filter(Boolean).join(' ');
+    if (base) native.filter = base;
+    if (soft) {
+      // Overdraw a little so the blur doesn't pull transparent edges into the frame.
+      const pad = blur * 2;
+      native.translate(-pad, -pad);
+      native.scale((w + pad * 2) / w, (h + pad * 2) / h);
+      image._sceneFunc(ctx);
+    } else {
+      image._sceneFunc(ctx);
+    }
+    native.restore();
+    if (bloom) {
+      native.save();
+      native.beginPath();
+      native.rect(0, 0, w, h);
+      native.clip();
+      native.globalCompositeOperation = 'screen';
+      native.globalAlpha *= Math.min(1, glow * 0.9);
+      native.filter = `${filter} blur(${(Math.max(w, h) * 0.035 * px).toFixed(2)}px) brightness(1.25)`;
+      image._sceneFunc(ctx);
+      native.restore();
+    }
+    if (vignette > 0) {
+      native.save();
+      native.filter = 'none';
+      native.globalCompositeOperation = 'source-over';
+      const r = Math.hypot(w, h) / 2;
+      const g = native.createRadialGradient(w / 2, h / 2, r * 0.35, w / 2, h / 2, r);
+      g.addColorStop(0, 'rgba(0,0,0,0)');
+      g.addColorStop(1, `rgba(0,0,0,${Math.min(0.9, vignette * 0.9).toFixed(3)})`);
+      native.fillStyle = g;
+      native.fillRect(0, 0, w, h);
+      native.restore();
+    }
   };
 }
 
@@ -36,8 +93,9 @@ export const ImageNode = memo(function ImageNode({ layer, handlers: h, cropping 
   const { width: w, height: hgt, crop } = layer;
   const radius = Math.min(layer.cornerRadius, w / 2, hgt / 2);
   const img = asset?.image;
-  const filter = adjustmentFilter(layer.adjustments);
-  const sceneFunc = useMemo(() => makeImageScene(filter), [filter]);
+  const adj = layer.adjustments;
+  const filter = adjustmentFilter(adj);
+  const sceneFunc = useMemo(() => makeImageScene({ filter, blur: adj.blur, vignette: adj.vignette, glow: adj.glow }), [filter, adj.blur, adj.vignette, adj.glow]);
 
   const clipFunc =
     radius > 0

@@ -2,9 +2,9 @@
  * Static SVG thumbnail of a template, drawn straight from its data (no Konva, no images):
  * photo slots become soft gradient placeholders. Approximate by design — it's for choosing.
  */
-import { memo, useId } from 'react';
+import { memo, useId, type CSSProperties } from 'react';
 import { createEmptyProject } from '../state/factories';
-import { LOGICAL_SIZE, type Layer, type TextLayer } from '../types/project';
+import { LOGICAL_SIZE, type Adjustments, type CanvasEffects, type Layer, type LeakSide, type TextLayer } from '../types/project';
 import { buildTemplate, estimateTextHeight, type Template } from '../utils/templates';
 
 const S = LOGICAL_SIZE;
@@ -113,6 +113,44 @@ function LayerSvg({ l }: { l: Layer }) {
   return <rect x={l.x - l.width / 2} y={l.y - l.height / 2} width={l.width} height={l.height} rx={l.cornerRadius} {...paint} />;
 }
 
+function slotFilter(a: Partial<Adjustments> | undefined): CSSProperties | undefined {
+  if (!a) return undefined;
+  const f = [a.grayscale && 'grayscale(1)', a.sepia && `sepia(${a.sepia})`, a.hue && `hue-rotate(${a.hue}deg)`, a.blur && `blur(${a.blur / 6}px)`].filter(Boolean);
+  return f.length ? { filter: f.join(' ') } : undefined;
+}
+
+const LEAK_AT: Record<LeakSide, [number, number]> = { left: [0, 0.35], right: [1, 0.35], top: [0.35, 0], bottom: [0.35, 1] };
+
+/** Rough SVG versions of MoodOverlay's effects (thumbnails only). */
+function EffectsSvg({ fx, uid }: { fx: CanvasEffects; uid: string }) {
+  const [lx, ly] = LEAK_AT[fx.leak.side];
+  return (
+    <>
+      <defs>
+        <radialGradient id={`${uid}-vig`} cx="0.5" cy="0.5" r="0.72">
+          <stop offset="0.4" stopColor="#000" stopOpacity="0" />
+          <stop offset="1" stopColor="#000" stopOpacity="1" />
+        </radialGradient>
+        <radialGradient id={`${uid}-leak`} cx={lx} cy={ly} r="0.75">
+          <stop offset="0" stopColor={fx.leak.color} />
+          <stop offset="0.3" stopColor={fx.leak.color} />
+          <stop offset="1" stopColor={fx.leak.color} stopOpacity="0" />
+        </radialGradient>
+        <pattern id={`${uid}-dots`} width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <circle cx="6" cy="6" r="3.8" fill="#000" />
+        </pattern>
+        <pattern id={`${uid}-scan`} width="6" height="6" patternUnits="userSpaceOnUse">
+          <rect width="1080" height="2.5" fill="#000" />
+        </pattern>
+      </defs>
+      {fx.leak.amount > 0 && <rect width={S} height={S} fill={`url(#${uid}-leak)`} opacity={fx.leak.amount} style={{ mixBlendMode: 'screen' }} />}
+      {fx.halftone > 0 && <rect width={S} height={S} fill={`url(#${uid}-dots)`} opacity={fx.halftone * 0.55} style={{ mixBlendMode: 'soft-light' }} />}
+      {fx.vignette > 0 && <rect width={S} height={S} fill={`url(#${uid}-vig)`} opacity={fx.vignette * 0.85} />}
+      {fx.scanlines > 0 && <rect width={S} height={S} fill={`url(#${uid}-scan)`} opacity={fx.scanlines * 0.4} />}
+    </>
+  );
+}
+
 export const TemplatePreview = memo(function TemplatePreview({ template, className = '' }: { template: Template; className?: string }) {
   const uid = useId().replace(/:/g, '');
   const built = buildTemplate(template, createEmptyProject(), estimateTextHeight);
@@ -122,7 +160,7 @@ export const TemplatePreview = memo(function TemplatePreview({ template, classNa
     const st = s.style ?? {};
     const r = st.cornerRadius === 'circle' ? Math.min(s.width, s.height) / 2 : (st.cornerRadius ?? 0);
     return (
-      <g key={`p${i}`} transform={`rotate(${s.rotation} ${s.x} ${s.y})`} style={st.adjustments?.grayscale ? { filter: 'grayscale(1)' } : undefined}>
+      <g key={`p${i}`} transform={`rotate(${s.rotation} ${s.x} ${s.y})`} style={slotFilter(st.adjustments)}>
         <rect
           x={s.x - s.width / 2}
           y={s.y - s.height / 2}
@@ -162,8 +200,9 @@ export const TemplatePreview = memo(function TemplatePreview({ template, classNa
       {after.map((l) => (
         <LayerSvg key={l.id} l={l} />
       ))}
-      {/* Like MoodOverlay: the wash sits over everything. */}
+      {/* Like MoodOverlay: the wash and effects sit over everything. */}
       {tint.enabled && <rect width={S} height={S} fill={tint.color} opacity={tint.amount} style={{ mixBlendMode: 'color' }} />}
+      <EffectsSvg fx={template.canvas.effects} uid={uid} />
     </svg>
   );
 });
