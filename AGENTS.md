@@ -1,0 +1,65 @@
+# SleeveStack — agent notes
+
+Local-first Spotify playlist cover editor. React 19.3 + TypeScript 6.0 + Vite 8 + Tailwind v4 + react-konva 19.3 / Konva 10.
+Static bundle only (Vercel/Netlify, served at `/`). No backend.
+
+## Commands
+```
+npm install
+npm run dev         # Vite dev server
+npm run typecheck   # tsc --noEmit (strict)
+npm run lint        # eslint (typescript-eslint strict, react-hooks)
+npm test            # vitest run (pure logic only: src/**/*.test.ts)
+npm run build       # typecheck + vite build → dist/
+npm run preview     # serve dist/
+```
+Definition of done for any change: typecheck, lint, test and build all pass with zero errors.
+
+## Version pins (keep in sync)
+- `react`/`react-dom` ^19.3 ↔ `react-konva` ^19.3 (react-konva 19.3 peers on react ^19.3; for React 19.2 pin react-konva ~19.2).
+- `typescript` ~6.0: typescript-eslint 8.x supports `<6.1`. Do not bump to TS 7 until it does.
+- `@vitejs/plugin-react` 6 requires `vite` ^8.
+
+## Layout
+```
+src/types/project.ts      Serializable doc model (Project, CanvasSettings, ImageLayer, TextLayer…). JSON only.
+src/state/editorStore.ts  Pure reducer + snapshot undo/redo (HISTORY_LIMIT). Tested.
+src/state/factories.ts    Layer/project constructors, ids.
+src/state/assetCache.ts   Runtime Map<assetId, {blob, ImageBitmap, thumbUrl}>. Never serialized.
+src/state/editorContext.ts  React context + useEditor().
+src/utils/imageLoader.ts  File → EXIF-oriented ImageBitmap (long edge ≤ 4096) + thumbnail.
+src/utils/exportCover.ts  Stage → exact N×N canvas → JPG/PNG under 4 MB. Tested.
+src/components/CanvasStage.tsx  Konva stage: background | content | ui-chrome layers.
+src/components/nodes/*    One Konva node per layer type.
+```
+
+## Invariants (do not break)
+1. **Zero network.** No fetch/XHR/beacons/CDN fonts/analytics. User images never leave the device.
+   Production CSP is injected in `vite.config.ts` (`connect-src 'self' blob: data:`).
+2. **No image bytes in state.** Doc + history hold JSON only; Blobs live in `assetCache` and (later) IndexedDB.
+   Never put base64/data URLs into the doc, history, or localStorage.
+3. **Logical vs viewport coordinates.** Every layer coordinate is in the 1080×1080 logical space
+   (`LOGICAL_SIZE`). Only the Stage `scale` reflects display size/zoom.
+4. **Layer geometry:** `x,y` = frame center; Konva Group uses `offset = size/2`. After a transform,
+   scale is baked into `width/height` and node scale reset to 1. Docs never store scale.
+5. **UI chrome never exports.** Anything not part of the cover (Transformer, guides, safe zone,
+   crop handles) must live in the Konva layer named `ui-chrome`. `renderStageToCanvas` hides it,
+   resets stage scale to 1, renders, and restores in `finally`.
+6. **History granularity.** Canvas drags/transforms dispatch once on `dragend`/`transformend`
+   with `commit: true`. Continuous controls dispatch `commit: false` then `{type:'commit'}` on release.
+7. **Asset lifetime.** `assetCache.retainOnly(referencedAssetIds(state))` runs after every state
+   change; anything reachable from doc/past/future stays decoded. Register runtime assets and
+   dispatch the layer that references them in the same tick.
+8. **Exports:** exact square, sRGB canvas default, JPG quality steps 0.92→0.5 until ≤ 3.8 MB,
+   PNG > 4 MB → warn + offer optimized JPG.
+9. Strict TS, no `any` (lint-enforced). Keep UI layout out of `utils/`.
+
+## Shortcuts (Phase 2)
+Ctrl/Cmd+Z undo · Ctrl/Cmd+Shift+Z / Ctrl+Y redo · Delete/Backspace delete · Arrows 1px / Shift 10px ·
+Ctrl/Cmd+D duplicate · `[` / `]` backward / forward. Ignored while typing in inputs.
+
+## Roadmap
+- Phase 1 ✅ scaffold, multi-image import (picker/drop/paste, EXIF), move/resize/rotate, z-order, export + 4 MB guard.
+- Phase 2: dnd-kit layer reorder, crop mode, keyboard shortcuts, snapping + guides, full inspector.
+- Phase 3: text layers + textarea editing, layout starters, filters/grain/tint, Spotify preview rail,
+  IndexedDB autosave + Clear Local Data, `.sleeve` zip import/export (fflate), mobile notice.

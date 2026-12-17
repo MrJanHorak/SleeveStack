@@ -1,0 +1,148 @@
+/**
+ * Serializable document model. Everything here must be plain JSON:
+ * no image bytes, no object URLs, no DOM/Konva references.
+ * Runtime image data lives in `state/assetCache.ts`, keyed by AssetId.
+ */
+
+export type LayerId = string;
+export type AssetId = string;
+
+/** Logical canvas edge length. All layer coordinates live in this space. */
+export const LOGICAL_SIZE = 1080;
+
+export type BlendMode = 'source-over' | 'multiply' | 'screen' | 'overlay' | 'soft-light' | 'darken' | 'lighten';
+
+export const BLEND_MODES: readonly { value: BlendMode; label: string }[] = [
+  { value: 'source-over', label: 'Normal' },
+  { value: 'multiply', label: 'Multiply' },
+  { value: 'screen', label: 'Screen' },
+  { value: 'overlay', label: 'Overlay' },
+  { value: 'soft-light', label: 'Soft light' },
+  { value: 'darken', label: 'Darken' },
+  { value: 'lighten', label: 'Lighten' },
+];
+
+export interface LayerBase {
+  id: LayerId;
+  name: string;
+  /** Center of the layer frame, logical px. Rotation and flips pivot around it. */
+  x: number;
+  y: number;
+  /** Frame size in logical px (always positive; scale is baked in after each transform). */
+  width: number;
+  height: number;
+  /** Degrees, clockwise. */
+  rotation: number;
+  /** 0..1 */
+  opacity: number;
+  visible: boolean;
+  locked: boolean;
+  blendMode: BlendMode;
+}
+
+/** Crop window as fractions (0..1) of the source image, so it is resolution-independent. */
+export interface CropRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface Adjustments {
+  /** -1..1, 0 = unchanged */
+  brightness: number;
+  /** -100..100, 0 = unchanged */
+  contrast: number;
+  /** -2..2 (Konva HSL saturation), 0 = unchanged, -2 ≈ grayscale */
+  saturation: number;
+  grayscale: boolean;
+}
+
+export const DEFAULT_ADJUSTMENTS: Adjustments = { brightness: 0, contrast: 0, saturation: 0, grayscale: false };
+
+export interface Stroke {
+  width: number;
+  color: string;
+}
+
+export interface ImageLayer extends LayerBase {
+  type: 'image';
+  assetId: AssetId;
+  crop: CropRect;
+  /** Logical px; values >= min(width,height)/2 produce a circle/pill. */
+  cornerRadius: number;
+  stroke: Stroke;
+  shadow: boolean;
+  flipX: boolean;
+  flipY: boolean;
+  adjustments: Adjustments;
+}
+
+export type TextAlign = 'left' | 'center' | 'right';
+export type TextBacking = 'none' | 'dark-pill' | 'light-pill' | 'dark-strip' | 'light-strip';
+
+export interface TextLayer extends LayerBase {
+  type: 'text';
+  text: string;
+  /** Font size as a fraction of the canvas height (0.12 = 12%). */
+  fontSizePct: number;
+  fontFamily: string;
+  fontStyle: 'normal' | 'bold' | 'italic' | 'italic bold';
+  color: string;
+  align: TextAlign;
+  /** Logical px. */
+  letterSpacing: number;
+  lineHeight: number;
+  backing: TextBacking;
+  shadow: boolean;
+}
+
+export type Layer = ImageLayer | TextLayer;
+export type LayerType = Layer['type'];
+
+export type Background =
+  | { kind: 'solid'; color: string }
+  | { kind: 'gradient'; from: string; to: string; /** degrees, 0 = left→right */ angle: number };
+
+export interface CanvasSettings {
+  background: Background;
+  grain: { enabled: boolean; /** 0..1 */ amount: number };
+  tint: { enabled: boolean; color: string; /** 0..1 */ amount: number };
+}
+
+/** Metadata only — the Blob itself lives in IndexedDB / the runtime cache. */
+export interface AssetMeta {
+  id: AssetId;
+  name: string;
+  mimeType: string;
+  /** Oriented (EXIF-applied) pixel size of the original file. */
+  width: number;
+  height: number;
+}
+
+export interface Project {
+  version: 1;
+  id: string;
+  name: string;
+  canvas: CanvasSettings;
+  /** Bottom-most first (index 0 is drawn first). UI lists render this reversed. */
+  layers: Layer[];
+  assets: Record<AssetId, AssetMeta>;
+}
+
+/** Editor UI preferences that are not part of the cover itself (not in undo history). */
+export interface ViewSettings {
+  showSafeZone: boolean;
+  snapping: boolean;
+  /** When false, Transformer distorts freely and shows edge anchors. */
+  keepRatio: boolean;
+}
+
+export type ExportFormat = 'jpeg' | 'png';
+export type ExportSize = 640 | 1080 | 2000 | 3000;
+export const EXPORT_SIZES: readonly ExportSize[] = [1080, 640, 2000, 3000];
+
+export interface ExportOptions {
+  format: ExportFormat;
+  size: ExportSize;
+}

@@ -1,0 +1,110 @@
+import type Konva from 'konva';
+import { ImageDown, X } from 'lucide-react';
+import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { CanvasStage } from './components/CanvasStage';
+import { ExportDialog } from './components/ExportDialog';
+import { Inspector } from './components/Inspector';
+import { LeftPanel } from './components/LeftPanel';
+import { Toolbar } from './components/Toolbar';
+import { useImageImport } from './hooks/useImageImport';
+import { assetCache } from './state/assetCache';
+import { EditorContext, useEditor } from './state/editorContext';
+import { createInitialState, editorReducer, referencedAssetIds } from './state/editorStore';
+import { imageFilesFrom } from './utils/imageLoader';
+
+function isTypingTarget(t: EventTarget | null): boolean {
+  return t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName));
+}
+
+function Workspace() {
+  const { state } = useEditor();
+  const stageRef = useRef<Konva.Stage>(null);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const { importFiles, busy, errors, clearErrors } = useImageImport();
+
+  // Free decoded bitmaps / object URLs no longer reachable from the doc or undo history.
+  useEffect(() => {
+    assetCache.retainOnly(referencedAssetIds(state));
+  }, [state]);
+
+  // Clipboard paste of images (Ctrl/Cmd+V).
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      if (isTypingTarget(e.target)) return;
+      const files = imageFilesFrom(e.clipboardData);
+      if (files.length) {
+        e.preventDefault();
+        void importFiles(files);
+      }
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, [importFiles]);
+
+  return (
+    <div
+      className="flex h-full flex-col"
+      onDragOver={(e) => {
+        if (![...e.dataTransfer.types].includes('Files')) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'copy';
+        setDragging(true);
+      }}
+      onDragLeave={(e) => {
+        if (e.currentTarget === e.target || !e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        setDragging(false);
+        void importFiles(imageFilesFrom(e.dataTransfer));
+      }}
+    >
+      <Toolbar onExport={() => setExportOpen(true)} />
+      <div className="flex min-h-0 flex-1">
+        <LeftPanel onImportFiles={(f) => void importFiles(f)} importing={busy} />
+        <main className="relative flex min-w-0 flex-1 flex-col bg-[#0d0f11]">
+          <CanvasStage stageRef={stageRef} />
+        </main>
+        <aside className="panel w-72 shrink-0 overflow-y-auto border-l">
+          <Inspector />
+        </aside>
+      </div>
+
+      {dragging && (
+        <div className="pointer-events-none fixed inset-0 z-40 grid place-items-center bg-[#1ed760]/10 ring-4 ring-inset ring-[#1ed760]/60">
+          <div className="flex items-center gap-3 rounded-xl bg-[#1A1D21] px-5 py-3 text-sm shadow-2xl">
+            <ImageDown size={18} className="text-[#1ed760]" /> Drop images to add layers
+          </div>
+        </div>
+      )}
+
+      {errors.length > 0 && (
+        <div className="fixed bottom-4 left-1/2 z-50 w-[min(32rem,90vw)] -translate-x-1/2 rounded-lg border border-red-500/30 bg-[#2a1416] p-3 text-xs text-red-200 shadow-xl">
+          <div className="flex items-start gap-2">
+            <ul className="flex-1 space-y-1">
+              {errors.map((m) => (
+                <li key={m}>{m}</li>
+              ))}
+            </ul>
+            <button className="icon-btn h-6 w-6" onClick={clearErrors} title="Dismiss">
+              <X size={13} />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {exportOpen && <ExportDialog stageRef={stageRef} projectName={state.doc.name} onClose={() => setExportOpen(false)} />}
+    </div>
+  );
+}
+
+export function App() {
+  const [state, dispatch] = useReducer(editorReducer, undefined, () => createInitialState());
+  const value = useMemo(() => ({ state, dispatch }), [state]);
+  return (
+    <EditorContext.Provider value={value}>
+      <Workspace />
+    </EditorContext.Provider>
+  );
+}
