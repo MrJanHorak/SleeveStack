@@ -5,7 +5,7 @@ import { createTextLayer } from '../state/factories';
 import { fittedHeight } from '../utils/textLayout';
 import { LayersPanel } from './LayersPanel';
 
-export function LeftPanel({ onImportFiles, importing }: { onImportFiles: (files: File[]) => void; importing: boolean }) {
+export function LeftPanel({ onImportFiles, importing, embedded = false }: { onImportFiles: (files: File[]) => void; importing: boolean; embedded?: boolean }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const { state, dispatch } = useEditor();
   const addText = () => {
@@ -16,7 +16,7 @@ export function LeftPanel({ onImportFiles, importing }: { onImportFiles: (files:
   };
 
   return (
-    <aside className="panel flex w-64 shrink-0 flex-col border-r">
+    <aside className={embedded ? 'flex min-h-0 flex-col' : 'panel flex w-64 shrink-0 flex-col border-r'}>
       <div className="space-y-2 border-b border-white/5 p-3">
         <div className="grid grid-cols-3 gap-2">
           <button className="btn justify-center py-2" onClick={() => inputRef.current?.click()} disabled={importing}>
@@ -46,7 +46,7 @@ export function LeftPanel({ onImportFiles, importing }: { onImportFiles: (files:
             e.target.value = '';
           }}
         />
-        <p className="text-center text-[11px] leading-snug text-neutral-500">or drop / paste (Ctrl+V) images anywhere</p>
+        {!embedded && <p className="text-center text-[11px] leading-snug text-neutral-500">or drop / paste (Ctrl+V) images anywhere</p>}
       </div>
       <LayersPanel />
     </aside>

@@ -52,7 +52,7 @@ export function ExportDialog({ stageRef, projectName, onClose }: { stageRef: Ref
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onMouseDown={onClose}>
-      <div className="w-full max-w-md rounded-xl border border-white/10 bg-[#1A1D21] p-5 shadow-2xl" onMouseDown={(e) => e.stopPropagation()} role="dialog" aria-label="Export cover">
+      <div className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-xl border border-white/10 bg-[#1A1D21] p-5 shadow-2xl" onMouseDown={(e) => e.stopPropagation()} role="dialog" aria-label="Export cover">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-base font-semibold">Export cover</h2>
           <button className="icon-btn" onClick={onClose} title="Close">

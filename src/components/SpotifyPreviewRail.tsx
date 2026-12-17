@@ -41,11 +41,11 @@ function PreviewCanvas({ source, size, className = '' }: { source: HTMLCanvasEle
   return <canvas ref={ref} style={{ width: size, height: size }} className={`block shrink-0 rounded-[4px] ${className}`} />;
 }
 
-export function SpotifyPreviewRail({ stageRef }: { stageRef: RefObject<Konva.Stage | null> }) {
+export function SpotifyPreviewRail({ stageRef, embedded = false }: { stageRef: RefObject<Konva.Stage | null>; embedded?: boolean }) {
   const { state } = useEditor();
   const assetsVersion = useSyncExternalStore(assetCache.subscribe, assetCache.getVersion);
   const [source, setSource] = useState<HTMLCanvasElement | null>(null);
-  const [showHeader, setShowHeader] = useState(() => window.innerHeight >= 900);
+  const [showHeader, setShowHeader] = useState(() => embedded || window.innerHeight >= 900);
   const { doc } = state;
 
   useEffect(() => {
@@ -59,7 +59,7 @@ export function SpotifyPreviewRail({ stageRef }: { stageRef: RefObject<Konva.Sta
   const title = doc.name || 'Untitled cover';
 
   return (
-    <section className="shrink-0 border-t border-white/10 bg-[#121212] p-2.5" aria-label="Dark-mode previews">
+    <section className={`shrink-0 bg-[#121212] p-2.5 ${embedded ? 'min-h-full' : 'border-t border-white/10'}`} aria-label="Dark-mode previews">
       <div className="mb-2 flex items-center justify-between">
         <span className="label">Preview · dark mode</span>
         <button className="icon-btn h-6 w-6" title={showHeader ? 'Hide 300px header view' : 'Show 300px header view'} onClick={() => setShowHeader((v) => !v)}>

@@ -60,6 +60,22 @@ function BackgroundRect({ bg }: { bg: Background }) {
   );
 }
 
+const MIN_ZOOM = 0.15;
+const MAX_ZOOM = 3;
+const COARSE_QUERY = '(pointer: coarse)';
+
+/** True on touch-first devices: bigger Transformer handles there. */
+function useCoarsePointer(): boolean {
+  const [coarse, setCoarse] = useState(() => window.matchMedia(COARSE_QUERY).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(COARSE_QUERY);
+    const on = () => setCoarse(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return coarse;
+}
+
 function useShiftKey(): boolean {
   const [down, setDown] = useState(false);
   useEffect(() => {
@@ -130,6 +146,9 @@ export function CanvasStage({ stageRef }: { stageRef: RefObject<Konva.Stage | nu
   const [viewport, setViewport] = useState({ width: 640, height: 640 });
   const [zoom, setZoom] = useState<number | null>(null); // null = fit
   const shift = useShiftKey();
+  const coarse = useCoarsePointer();
+  /** Logical point that must stay under the pinch midpoint (screen coords relative to the scroller). */
+  const pinchAnchor = useRef<{ lx: number; ly: number; mx: number; my: number } | null>(null);
   const [editingTextId, setEditingTextId] = useState<string | null>(null);
 
   // Latest state for the stable, id-based node handlers below.
@@ -153,14 +172,86 @@ export function CanvasStage({ stageRef }: { stageRef: RefObject<Konva.Stage | nu
     return () => ro.disconnect();
   }, []);
 
-  const fitSize = Math.max(160, Math.min(viewport.width, viewport.height) - 2 * VIEW_PADDING);
+  // Small screens get a thin pasteboard margin so the cover uses most of the space.
+  // Touch keeps room above/below for the rotate handle on full-height layers.
+  const pad = Math.min(viewport.width, viewport.height) < 600 ? 14 : VIEW_PADDING;
+  const padY = coarse ? Math.max(pad, 38) : pad;
+  const fitSize = Math.max(160, Math.min(viewport.width - 2 * pad, viewport.height - 2 * padY));
   const displaySize = zoom === null ? fitSize : Math.round(LOGICAL_SIZE * zoom);
   const scale = displaySize / LOGICAL_SIZE;
   // The stage fills the viewport (pasteboard); the cover square sits centered inside it.
-  const stageW = Math.max(viewport.width, displaySize + 2 * VIEW_PADDING);
-  const stageH = Math.max(viewport.height, displaySize + 2 * VIEW_PADDING);
+  const stageW = Math.max(viewport.width, displaySize + 2 * pad);
+  const stageH = Math.max(viewport.height, displaySize + 2 * padY);
   const originX = Math.round((stageW - displaySize) / 2);
   const originY = Math.round((stageH - displaySize) / 2);
+
+  // Keep the pinched point under the fingers after each zoom step (scroll is applied post-layout).
+  const layoutRef = useRef({ scale, originX, originY });
+  useLayoutEffect(() => {
+    layoutRef.current = { scale, originX, originY };
+    const a = pinchAnchor.current;
+    const el = containerRef.current;
+    if (!a || !el) return;
+    el.scrollLeft = originX + a.lx * scale - a.mx;
+    el.scrollTop = originY + a.ly * scale - a.my;
+  }, [scale, originX, originY]);
+
+  // Two-finger pinch zooms and pans the pasteboard; one finger stays with Konva (select/drag/draw).
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    let start: { dist: number; zoom: number } | null = null;
+    const geom = (e: TouchEvent) => {
+      const [a, b] = [e.touches[0], e.touches[1]];
+      const r = el.getBoundingClientRect();
+      return {
+        dist: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY),
+        mx: (a.clientX + b.clientX) / 2 - r.left,
+        my: (a.clientY + b.clientY) / 2 - r.top,
+      };
+    };
+    const onStart = (e: TouchEvent) => {
+      if (e.touches.length !== 2) return;
+      e.preventDefault();
+      // A one-finger layer drag may have started with the first finger: end it here.
+      stageRef.current?.find('.layer').forEach((n) => {
+        if (n.isDragging()) n.stopDrag();
+      });
+      const g = geom(e);
+      const { scale: s0, originX: ox, originY: oy } = layoutRef.current;
+      start = { dist: g.dist, zoom: s0 };
+      pinchAnchor.current = { lx: (el.scrollLeft + g.mx - ox) / s0, ly: (el.scrollTop + g.my - oy) / s0, mx: g.mx, my: g.my };
+    };
+    const onMove = (e: TouchEvent) => {
+      if (!start || e.touches.length !== 2 || !pinchAnchor.current) return;
+      e.preventDefault();
+      const g = geom(e);
+      pinchAnchor.current = { ...pinchAnchor.current, mx: g.mx, my: g.my };
+      const next = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, (start.zoom * g.dist) / start.dist));
+      if (Math.abs(next - layoutRef.current.scale) < 0.002) {
+        // Pure two-finger pan.
+        const { scale: s, originX: ox, originY: oy } = layoutRef.current;
+        el.scrollLeft = ox + pinchAnchor.current.lx * s - g.mx;
+        el.scrollTop = oy + pinchAnchor.current.ly * s - g.my;
+      } else setZoom(next);
+    };
+    const onEnd = (e: TouchEvent) => {
+      if (e.touches.length < 2) {
+        start = null;
+        pinchAnchor.current = null;
+      }
+    };
+    el.addEventListener('touchstart', onStart, { passive: false });
+    el.addEventListener('touchmove', onMove, { passive: false });
+    el.addEventListener('touchend', onEnd);
+    el.addEventListener('touchcancel', onEnd);
+    return () => {
+      el.removeEventListener('touchstart', onStart);
+      el.removeEventListener('touchmove', onMove);
+      el.removeEventListener('touchend', onEnd);
+      el.removeEventListener('touchcancel', onEnd);
+    };
+  }, [stageRef]);
 
   const selected = doc.layers.find((l) => l.id === selectedId) ?? null;
   const attachable = !cropId && !drawId && selected && selected.visible && !selected.locked ? selected.id : null;
@@ -254,11 +345,12 @@ export function CanvasStage({ stageRef }: { stageRef: RefObject<Konva.Stage | nu
     if (t === t.getStage() || t.hasName('background')) dispatch({ type: 'select', id: null });
   };
 
-  const zoomBy = (factor: number) => setZoom((z) => Math.min(3, Math.max(0.15, (z ?? fitSize / LOGICAL_SIZE) * factor)));
+  const zoomBy = (factor: number) => setZoom((z) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, (z ?? fitSize / LOGICAL_SIZE) * factor)));
 
   return (
     <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-      <div ref={containerRef} className="relative min-h-0 flex-1 overflow-auto">
+      {/* touch-action none: the page never pinch-zooms or scrolls under the canvas; we handle pinch/pan. */}
+      <div ref={containerRef} className="relative min-h-0 flex-1 touch-none overflow-auto">
         <div className="absolute top-0 left-0">
           <div className="relative">
             <Stage
@@ -313,12 +405,12 @@ export function CanvasStage({ stageRef }: { stageRef: RefObject<Konva.Stage | nu
                   flipEnabled={false}
                   rotationSnaps={shift ? ROTATION_SNAPS : []}
                   rotationSnapTolerance={7.5}
-                  anchorSize={9}
+                  anchorSize={coarse ? 18 : 9}
                   anchorCornerRadius={2}
                   anchorStroke="#1ed760"
                   borderStroke="#1ed760"
                   anchorFill="#111315"
-                  rotateAnchorOffset={28}
+                  rotateAnchorOffset={coarse ? 26 : 28}
                   boundBoxFunc={(oldBox, newBox) => {
                     const min = MIN_LOGICAL_SIZE * scale;
                     return Math.abs(newBox.width) < min || Math.abs(newBox.height) < min ? oldBox : newBox;
@@ -347,27 +439,52 @@ export function CanvasStage({ stageRef }: { stageRef: RefObject<Konva.Stage | nu
       </div>
       {drawLayer && (
         <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 rounded-full bg-[#1A1D21]/95 px-3 py-1.5 text-xs text-neutral-300 shadow-lg ring-1 ring-white/10">
-          Drawing on “{drawLayer.name}” · <kbd className="text-white">B</kbd> pen · <kbd className="text-white">E</kbd> eraser ·{' '}
-          <kbd className="text-white">Esc</kbd> done
+          {coarse ? (
+            <>Draw with one finger · pinch to zoom</>
+          ) : (
+            <>
+              Drawing on “{drawLayer.name}” · <kbd className="text-white">B</kbd> pen · <kbd className="text-white">E</kbd> eraser ·{' '}
+              <kbd className="text-white">Esc</kbd> done
+            </>
+          )}
         </div>
       )}
       {cropLayer && (
         <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 rounded-full bg-[#1A1D21]/95 px-3 py-1.5 text-xs text-neutral-300 shadow-lg ring-1 ring-white/10">
-          Crop: drag to pan · scroll to zoom · <kbd className="text-white">Enter</kbd> done · <kbd className="text-white">Esc</kbd> cancel
+          {coarse ? (
+            <>Crop: drag to pan · zoom with the slider below</>
+          ) : (
+            <>
+              Crop: drag to pan · scroll to zoom · <kbd className="text-white">Enter</kbd> done · <kbd className="text-white">Esc</kbd> cancel
+            </>
+          )}
         </div>
       )}
-      <div className="pointer-events-auto absolute right-3 bottom-3 flex items-center gap-1 rounded-lg border border-white/10 bg-[#1A1D21]/95 p-1 text-xs text-neutral-300 shadow-lg">
-        <button className="icon-btn" title="Zoom out" onClick={() => zoomBy(1 / 1.2)}>
-          <Minus size={14} />
-        </button>
-        <span className="w-12 text-center tabular-nums">{Math.round(scale * 100)}%</span>
-        <button className="icon-btn" title="Zoom in" onClick={() => zoomBy(1.2)}>
-          <Plus size={14} />
-        </button>
-        <button className="icon-btn" title="Fit to view" onClick={() => setZoom(null)}>
-          <Maximize size={14} />
-        </button>
-      </div>
+      {coarse ? (
+        // Touch: pinch zooms; only offer a way back once zoomed.
+        zoom !== null && (
+          <button
+            className="icon-btn absolute right-2 bottom-2 border border-white/10 bg-[#1A1D21]/95 shadow-lg"
+            title="Fit to view"
+            onClick={() => setZoom(null)}
+          >
+            <Maximize size={16} />
+          </button>
+        )
+      ) : (
+        <div className="pointer-events-auto absolute right-3 bottom-3 flex items-center gap-1 rounded-lg border border-white/10 bg-[#1A1D21]/95 p-1 text-xs text-neutral-300 shadow-lg">
+          <button className="icon-btn" title="Zoom out" onClick={() => zoomBy(1 / 1.2)}>
+            <Minus size={14} />
+          </button>
+          <span className="w-12 text-center tabular-nums">{Math.round(scale * 100)}%</span>
+          <button className="icon-btn" title="Zoom in" onClick={() => zoomBy(1.2)}>
+            <Plus size={14} />
+          </button>
+          <button className="icon-btn" title="Fit to view" onClick={() => setZoom(null)}>
+            <Maximize size={14} />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

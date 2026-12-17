@@ -451,16 +451,21 @@ function DrawSection({ layer }: { layer: DrawingLayer }) {
   );
 }
 
-export function Inspector() {
+/** `part` splits the inspector for the phone layout's Edit and Canvas sheets. */
+export function Inspector({ part = 'all' }: { part?: 'all' | 'layer' | 'canvas' }) {
   const { state } = useEditor();
   const layer = state.doc.layers.find((l) => l.id === state.selectedId);
   const cropping = layer && state.cropId === layer.id && layer.type === 'image';
 
   return (
     <div>
-      {!layer && <p className="border-b border-white/5 p-3 text-xs leading-relaxed text-neutral-500">Select a layer to edit it, or add images on the left.</p>}
-      {cropping && <CropSection layer={layer} />}
-      {layer && !cropping && (
+      {part !== 'canvas' && !layer && (
+        <p className="border-b border-white/5 p-3 text-xs leading-relaxed text-neutral-500">
+          {part === 'layer' ? 'Tap a layer on the canvas or in Layers to edit it.' : 'Select a layer to edit it, or add images on the left.'}
+        </p>
+      )}
+      {part !== 'canvas' && cropping && <CropSection layer={layer} />}
+      {part !== 'canvas' && layer && !cropping && (
         <>
           {layer.type === 'drawing' && <DrawSection layer={layer} />}
           <TransformSection layer={layer} />
@@ -470,7 +475,7 @@ export function Inspector() {
           {layer.type === 'image' && <AdjustmentsSection layer={layer} />}
         </>
       )}
-      <CanvasSection />
+      {part !== 'layer' && <CanvasSection />}
     </div>
   );
 }

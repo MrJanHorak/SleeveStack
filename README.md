@@ -66,12 +66,27 @@ instead. Selection handles, guides and placeholders never appear in the exported
 | Finish crop or drawing · deselect | Esc |
 | Rotate in 15° steps · drag without snapping | hold Shift · hold Alt |
 
-## Device support
+## Phones and tablets
 
-SleeveStack is built for **laptops and desktops** with a recent Chrome, Edge, Firefox or Safari.
-Photo adjustments need Safari 18 or newer; older Safari shows photos unadjusted. Phones get a
-notice when the app opens: the full editor doesn't fit on a narrow screen yet (see the roadmap).
-Tablets in landscape work, and drawing accepts touch and stylus input.
+<img src="docs/screenshots/phone.png" alt="SleeveStack on a phone: the cover on top, the Layers sheet below and a tab bar at the bottom" width="280" align="right">
+
+On screens narrower than 900 px, SleeveStack switches to a phone layout:
+
+- The **cover comes first** and fills the width. Tap a layer to select it and drag to move it.
+  Resize and rotate handles are larger on touch screens.
+- **Pinch to zoom** in and **two-finger drag** to pan. A *Fit* button appears once you've zoomed.
+- A **tab bar** opens bottom sheets: **Layers** (add images, text or a drawing; reorder, hide,
+  lock), **Edit** (the selected layer's settings), **Canvas** (background and mood) and
+  **Preview** (the Spotify-size previews). Tap the active tab again to close its sheet.
+- Crop and draw mode open the Edit sheet automatically, with their *Done* controls.
+- Draw with one finger. Putting down a second finger cancels the stroke and pinches instead.
+- Everything else (layouts, new, open or save a backup, clear local data) is in the **â‹¯** menu.
+
+Laptops and desktops get the full three-column editor. All features work in a recent Chrome,
+Edge, Firefox or Safari, on iOS and Android too. Photo adjustments need Safari 18 or newer;
+older Safari shows photos unadjusted.
+
+<br clear="right">
 
 ## Development
 
@@ -93,6 +108,5 @@ notes and the rules contributors must keep (coordinate system, export, privacy, 
 
 ## Roadmap
 
-- A phone-sized layout (canvas first, panels as bottom sheets) and pinch-to-zoom.
 - Snapping while resizing, not only while moving.
 - Bundled open-licence fonts, so backups look the same on every computer.

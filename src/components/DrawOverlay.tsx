@@ -28,7 +28,8 @@ export function DrawOverlay({
   stateRef: RefObject<EditorState>;
 }) {
   const liveRef = useRef<Konva.Line>(null);
-  const active = useRef<{ pointerId: number; points: number[]; erasing: boolean } | null>(null);
+  /** `erased`: the eraser removed something this gesture (only then is there anything to commit/revert). */
+  const active = useRef<{ pointerId: number; points: number[]; erasing: boolean; erased: boolean } | null>(null);
   const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
   const vbScale = viewBoxScale(layer);
   const eraser = brush.tool === 'eraser';
@@ -61,7 +62,9 @@ export function DrawOverlay({
     if (!l) return;
     const pt = toDrawingSpace(l, lx, ly);
     const next = eraseAt(l.strokes, pt.x, pt.y, brush.size / 2 / viewBoxScale(l));
-    if (next !== l.strokes) dispatch({ type: 'updateLayer', id: l.id, patch: { strokes: next }, commit: false });
+    if (next === l.strokes) return;
+    if (active.current) active.current.erased = true;
+    dispatch({ type: 'updateLayer', id: l.id, patch: { strokes: next }, commit: false });
   };
 
   const finish = () => {
@@ -69,7 +72,7 @@ export function DrawOverlay({
     active.current = null;
     if (!a) return;
     if (a.erasing) {
-      dispatch({ type: 'commit' });
+      if (a.erased) dispatch({ type: 'commit' });
       return;
     }
     const l = current();
@@ -99,19 +102,33 @@ export function DrawOverlay({
     };
   });
 
+  /** A second finger means pinch/pan, not drawing: drop the stroke in progress. */
+  const cancel = () => {
+    const a = active.current;
+    active.current = null;
+    if (!a) return;
+    if (a.erased) dispatch({ type: 'revert' });
+    liveRef.current?.points([]);
+    liveRef.current?.getLayer()?.batchDraw();
+  };
+
   const onDown = (e: Konva.KonvaEventObject<PointerEvent>) => {
+    if (active.current && e.evt.pointerType === 'touch' && e.evt.pointerId !== active.current.pointerId) {
+      cancel();
+      return;
+    }
     if (active.current || (e.evt.pointerType === 'mouse' && e.evt.button !== 0)) return;
     const p = logicalPointer(e);
     const l = current();
     if (!p || !l) return;
     e.evt.preventDefault();
     if (eraser) {
-      active.current = { pointerId: e.evt.pointerId, points: [], erasing: true };
+      active.current = { pointerId: e.evt.pointerId, points: [], erasing: true, erased: false };
       erase(p.x, p.y);
       return;
     }
     const pt = toDrawingSpace(l, p.x, p.y);
-    active.current = { pointerId: e.evt.pointerId, points: [Math.round(pt.x * 10) / 10, Math.round(pt.y * 10) / 10], erasing: false };
+    active.current = { pointerId: e.evt.pointerId, points: [Math.round(pt.x * 10) / 10, Math.round(pt.y * 10) / 10], erasing: false, erased: false };
     liveRef.current?.points(finalizePoints(active.current.points));
     liveRef.current?.getLayer()?.batchDraw();
   };

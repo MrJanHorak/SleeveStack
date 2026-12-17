@@ -42,6 +42,7 @@ src/components/CanvasStage.tsx  Konva stage (pasteboard): `artwork` layer | `ui-
 src/components/SpotifyPreviewRail.tsx  48/120/300 previews from `artwork.toCanvas` (debounced).
 src/components/TextEditorOverlay.tsx   <textarea> positioned over a text layer for in-place editing.
 src/components/DrawOverlay.tsx  Draw mode (ui-chrome): pointer catcher, live stroke, brush cursor.
+src/App.tsx               Desktop 3-column layout, or the compact (<900px) phone shell with bottom sheets.
 src/components/CropOverlay.tsx  Crop-mode ghost (ui-chrome). Pan = drag, zoom = wheel/slider.
 src/components/LayersPanel.tsx  dnd-kit sortable list + z-order buttons.
 src/components/nodes/*    One memoized Konva node per layer type; id-based stable handlers.
@@ -93,4 +94,6 @@ Shift while rotating = 15° steps · Alt while dragging = no snapping · B draw 
 - Phase 3 ✅ text layers + textarea editing, layout starters, filters/grain/tint/gradient, preview rail,
   IndexedDB autosave + Clear Local Data, `.sleeve` import/export, mobile notice.
 - Phase 4 ✅ vector drawing layers (pen/marker/stroke eraser, mouse/pen/touch), README + screenshots.
-- Next: phone layout (canvas-first, bottom sheets, pinch zoom); snapping during resize.
+- Phase 5 ✅ phone layout < 900px (`App.tsx` compact shell: header menu, bottom sheets, tab bar),
+  pinch-zoom/two-finger pan in `CanvasStage`, `(pointer: coarse)` touch sizing in `index.css`.
+- Next: snapping during resize; bundled open-licence fonts.

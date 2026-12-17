@@ -1,5 +1,5 @@
 import type Konva from 'konva';
-import { ImageDown, Info, MonitorSmartphone, X } from 'lucide-react';
+import { Eye, ImageDown, Info, Layers, Palette, SlidersHorizontal, X, type LucideIcon } from 'lucide-react';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { CanvasStage } from './components/CanvasStage';
 import { ExportDialog } from './components/ExportDialog';
@@ -16,36 +16,27 @@ import { createInitialState, editorReducer, referencedAssetIds } from './state/e
 import { imageFilesFrom } from './utils/imageLoader';
 import { BUNDLE_EXT } from './utils/projectBundle';
 
-const NARROW_QUERY = '(max-width: 899px)';
+const COMPACT_QUERY = '(max-width: 899px)';
 
-/** Desktop-first editor: on narrow screens, explain instead of rendering a cramped UI. */
-function useNarrowScreen(): boolean {
-  const [narrow, setNarrow] = useState(() => window.matchMedia(NARROW_QUERY).matches);
+/** Below 900px the editor switches to the phone layout: canvas first, panels in bottom sheets. */
+function useCompactLayout(): boolean {
+  const [compact, setCompact] = useState(() => window.matchMedia(COMPACT_QUERY).matches);
   useEffect(() => {
-    const mq = window.matchMedia(NARROW_QUERY);
-    const on = () => setNarrow(mq.matches);
+    const mq = window.matchMedia(COMPACT_QUERY);
+    const on = () => setCompact(mq.matches);
     mq.addEventListener('change', on);
     return () => mq.removeEventListener('change', on);
   }, []);
-  return narrow;
+  return compact;
 }
 
-function MobileNotice({ onContinue }: { onContinue: () => void }) {
-  return (
-    <div className="fixed inset-0 z-[60] grid place-items-center bg-[#111315] p-6 text-center">
-      <div className="max-w-sm">
-        <MonitorSmartphone size={36} className="mx-auto mb-4 text-[#1ed760]" />
-        <h1 className="mb-2 text-lg font-semibold">SleeveStack works best on a laptop or desktop</h1>
-        <p className="mb-6 text-sm leading-relaxed text-neutral-400">
-          Layering, cropping and precise resizing need a wider screen and a pointer. Open this page on a larger screen, or widen the window.
-        </p>
-        <button className="btn" onClick={onContinue}>
-          Continue anyway
-        </button>
-      </div>
-    </div>
-  );
-}
+type SheetTab = 'layers' | 'edit' | 'canvas' | 'preview';
+const SHEET_TABS: { id: SheetTab; label: string; icon: LucideIcon }[] = [
+  { id: 'layers', label: 'Layers', icon: Layers },
+  { id: 'edit', label: 'Edit', icon: SlidersHorizontal },
+  { id: 'canvas', label: 'Canvas', icon: Palette },
+  { id: 'preview', label: 'Preview', icon: Eye },
+];
 
 function Workspace() {
   const { state } = useEditor();
@@ -54,9 +45,17 @@ function Workspace() {
   const [dragging, setDragging] = useState(false);
   const { importFiles, busy, errors, clearErrors } = useImageImport();
   const persistence = useLocalPersistence();
-  const narrow = useNarrowScreen();
-  const [dismissedNarrow, setDismissedNarrow] = useState(false);
+  const compact = useCompactLayout();
+  const [sheet, setSheet] = useState<SheetTab | null>('layers');
   useKeyboardShortcuts();
+
+  // Crop and draw mode keep their Done/Cancel controls in the Edit sheet: open it for them.
+  const modeId = state.cropId ?? state.drawId;
+  const [prevModeId, setPrevModeId] = useState(modeId);
+  if (modeId !== prevModeId) {
+    setPrevModeId(modeId);
+    if (modeId && compact) setSheet('edit');
+  }
 
   // Free decoded bitmaps / object URLs no longer reachable from the doc or undo history.
   useEffect(() => {
@@ -98,6 +97,7 @@ function Workspace() {
       }}
     >
       <Toolbar
+        compact={compact}
         onExport={() => setExportOpen(true)}
         saveStatus={persistence.status}
         savedAt={persistence.savedAt}
@@ -105,18 +105,47 @@ function Workspace() {
         onImportBackup={(f) => void persistence.importBackup(f)}
         onClearLocalData={() => void persistence.clearAll()}
       />
-      <div className="flex min-h-0 flex-1">
-        <LeftPanel onImportFiles={(f) => void importFiles(f)} importing={busy} />
-        <main className="relative flex min-w-0 flex-1 flex-col bg-[#0d0f11]">
-          <CanvasStage stageRef={stageRef} />
-        </main>
-        <aside className="panel flex w-[344px] shrink-0 flex-col border-l">
-          <div className="min-h-0 flex-1 overflow-y-auto">
-            <Inspector />
-          </div>
-          <SpotifyPreviewRail stageRef={stageRef} />
-        </aside>
-      </div>
+      {compact ? (
+        <>
+          <main className="relative flex min-h-0 flex-1 flex-col bg-[#0d0f11]">
+            <CanvasStage stageRef={stageRef} />
+          </main>
+          {sheet && (
+            <section className="panel h-[44dvh] shrink-0 overflow-y-auto overscroll-contain border-t" aria-label={SHEET_TABS.find((t) => t.id === sheet)?.label}>
+              {sheet === 'layers' && <LeftPanel embedded onImportFiles={(f) => void importFiles(f)} importing={busy} />}
+              {sheet === 'edit' && <Inspector part="layer" />}
+              {sheet === 'canvas' && <Inspector part="canvas" />}
+              {sheet === 'preview' && <SpotifyPreviewRail embedded stageRef={stageRef} />}
+            </section>
+          )}
+          <nav className="panel grid shrink-0 grid-cols-4 border-t pb-[env(safe-area-inset-bottom)]" aria-label="Panels">
+            {SHEET_TABS.map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                aria-pressed={sheet === id}
+                className={`flex flex-col items-center gap-0.5 py-2 text-[11px] ${sheet === id ? 'text-[#1ed760]' : 'text-neutral-400'}`}
+                onClick={() => setSheet((s) => (s === id ? null : id))}
+              >
+                <Icon size={18} />
+                {label}
+              </button>
+            ))}
+          </nav>
+        </>
+      ) : (
+        <div className="flex min-h-0 flex-1">
+          <LeftPanel onImportFiles={(f) => void importFiles(f)} importing={busy} />
+          <main className="relative flex min-w-0 flex-1 flex-col bg-[#0d0f11]">
+            <CanvasStage stageRef={stageRef} />
+          </main>
+          <aside className="panel flex w-[344px] shrink-0 flex-col border-l">
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              <Inspector />
+            </div>
+            <SpotifyPreviewRail stageRef={stageRef} />
+          </aside>
+        </div>
+      )}
 
       {dragging && (
         <div className="pointer-events-none fixed inset-0 z-40 grid place-items-center bg-[#1ed760]/10 ring-4 ring-inset ring-[#1ed760]/60">
@@ -127,7 +156,7 @@ function Workspace() {
       )}
 
       {errors.length > 0 && (
-        <div className="fixed bottom-4 left-1/2 z-50 w-[min(32rem,90vw)] -translate-x-1/2 rounded-lg border border-red-500/30 bg-[#2a1416] p-3 text-xs text-red-200 shadow-xl">
+        <div className="fixed bottom-4 left-1/2 z-50 w-[min(32rem,90vw)] max-[899px]:bottom-20 -translate-x-1/2 rounded-lg border border-red-500/30 bg-[#2a1416] p-3 text-xs text-red-200 shadow-xl">
           <div className="flex items-start gap-2">
             <ul className="flex-1 space-y-1">
               {errors.map((m) => (
@@ -142,7 +171,7 @@ function Workspace() {
       )}
 
       {persistence.message && (
-        <div className="fixed bottom-4 left-1/2 z-50 w-[min(32rem,90vw)] -translate-x-1/2 rounded-lg border border-white/10 bg-[#1A1D21] p-3 text-xs text-neutral-200 shadow-xl" role="status">
+        <div className="fixed bottom-4 left-1/2 z-50 w-[min(32rem,90vw)] max-[899px]:bottom-20 -translate-x-1/2 rounded-lg border border-white/10 bg-[#1A1D21] p-3 text-xs text-neutral-200 shadow-xl" role="status">
           <div className="flex items-start gap-2">
             <Info size={14} className="mt-0.5 shrink-0 text-[#1ed760]" />
             <p className="flex-1">{persistence.message}</p>
@@ -152,8 +181,6 @@ function Workspace() {
           </div>
         </div>
       )}
-
-      {narrow && !dismissedNarrow && <MobileNotice onContinue={() => setDismissedNarrow(true)} />}
 
       {exportOpen && <ExportDialog stageRef={stageRef} projectName={state.doc.name} onClose={() => setExportOpen(false)} />}
     </div>

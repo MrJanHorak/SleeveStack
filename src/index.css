@@ -117,3 +117,34 @@ input[type='range'] {
 button {
   cursor: pointer;
 }
+
+/*
+ * Touch-first devices: finger-sized targets. Un-layered on purpose so it beats the size
+ * utilities (h-6 w-6 …) used for the compact desktop controls.
+ */
+@media (pointer: coarse) {
+  .icon-btn {
+    height: 2.5rem;
+    width: 2.5rem;
+  }
+  .btn,
+  .btn-primary {
+    min-height: 2.5rem;
+  }
+  [role='menuitem'] {
+    min-height: 2.75rem;
+  }
+  /* iOS zooms the page when focusing inputs under 16px. */
+  input:not([type='range']):not([type='checkbox']):not([type='color']),
+  textarea,
+  select {
+    font-size: 16px;
+  }
+  input[type='range'] {
+    height: 1.75rem;
+  }
+}
+
+#root {
+  height: 100dvh;
+}
