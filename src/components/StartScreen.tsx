@@ -1,41 +1,129 @@
-/** Empty-canvas welcome: three steps and three ways to start. Disappears once a layer exists. */
-import { ImagePlus, LayoutTemplate, Loader2, Sparkles } from 'lucide-react';
-import { useRef, useState } from 'react';
+/** Empty-canvas welcome: a fan of real templates, three ways to start, and a link to the guide. */
+import {
+  ArrowRight,
+  CircleHelp,
+  ImagePlus,
+  LayoutTemplate,
+  Loader2,
+  Sparkles,
+  type LucideIcon,
+} from "lucide-react";
+import { useRef, useState } from "react";
+import { TemplateFan } from "./TemplateFan";
+
+function Choice({
+  icon: Icon,
+  title,
+  text,
+  onClick,
+  primary = false,
+  busy = false,
+}: {
+  icon: LucideIcon;
+  title: string;
+  text: string;
+  onClick: () => void;
+  primary?: boolean;
+  busy?: boolean;
+}) {
+  return (
+    <button
+      className={`group flex w-full items-center gap-3 rounded-xl p-3 text-left transition ${
+        primary
+          ? "bg-[#1ed760] text-black hover:bg-[#3be477]"
+          : "border border-white/10 bg-white/[0.04] text-white hover:border-white/25 hover:bg-white/[0.07]"
+      }`}
+      onClick={onClick}
+      disabled={busy}
+    >
+      <span
+        className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${primary ? "bg-black/15" : "bg-white/10"}`}
+      >
+        {busy ? (
+          <Loader2 size={17} className="animate-spin" />
+        ) : (
+          <Icon size={17} />
+        )}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[13px] font-semibold">{title}</span>
+        <span
+          className={`block text-[11px] ${primary ? "text-black/65" : "text-neutral-400"}`}
+        >
+          {text}
+        </span>
+      </span>
+      <ArrowRight
+        size={15}
+        className="shrink-0 opacity-50 transition group-hover:translate-x-0.5 group-hover:opacity-100"
+      />
+    </button>
+  );
+}
 
 export function StartScreen({
   onImportFiles,
   onOpenTemplates,
+  onOpenHelp,
   onTrySample,
 }: {
   onImportFiles: (files: File[]) => void;
   onOpenTemplates: () => void;
+  onOpenHelp: () => void;
   onTrySample: () => Promise<void>;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [loading, setLoading] = useState(false);
   return (
     <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center overflow-y-auto p-3">
-      <div className="pointer-events-auto w-full max-w-sm rounded-xl border border-white/10 bg-[#1A1D21]/95 p-5 text-center shadow-2xl backdrop-blur">
-        <h2 className="text-base font-semibold">Make a playlist cover</h2>
-        <p className="mt-1 mb-4 text-xs leading-relaxed text-neutral-400">
-          Add photos, arrange them, add a title — then check the Spotify previews and export. Everything stays on this device.
-        </p>
-        <div className="grid gap-2">
-          <button className="btn-primary justify-center py-2" onClick={() => inputRef.current?.click()}>
-            <ImagePlus size={15} /> Add photos
-          </button>
-          <button className="btn justify-center py-2" onClick={onOpenTemplates}>
-            <LayoutTemplate size={15} /> Browse templates
-          </button>
-          <button
-            className="btn justify-center border-transparent bg-transparent py-2 text-neutral-300"
-            disabled={loading}
+      <div className="pointer-events-auto w-full max-w-sm overflow-hidden rounded-2xl border border-white/10 bg-[#16181b]/95 shadow-2xl backdrop-blur">
+        <div className="bg-[radial-gradient(120%_120%_at_0%_0%,#1ed76030_0%,transparent_55%),radial-gradient(120%_120%_at_100%_0%,#ff2e8830_0%,transparent_55%)] px-5 pt-4 pb-3 text-center">
+          <TemplateFan
+            className="mx-auto h-28 w-56"
+            card="w-[88px]"
+            spread={30}
+          />
+          <h2 className="mt-2 text-xl leading-tight font-black tracking-tight text-white">
+            Your playlist deserves
+            <br />
+            <span className="bg-gradient-to-r from-[#1ed760] via-[#4cc9f0] to-[#ff6fae] bg-clip-text text-transparent">
+              a better cover.
+            </span>
+          </h2>
+          <p className="mt-1.5 text-xs leading-relaxed text-neutral-400">
+            Design it here, check it at Spotify sizes, export. Nothing leaves
+            this device.
+          </p>
+        </div>
+        <div className="grid gap-2 p-4 pt-2">
+          <Choice
+            icon={ImagePlus}
+            title="Add photos"
+            text="Start from your own pictures"
+            primary
+            onClick={() => inputRef.current?.click()}
+          />
+          <Choice
+            icon={LayoutTemplate}
+            title="Browse templates"
+            text="20 designs, from polaroids to birthdays"
+            onClick={onOpenTemplates}
+          />
+          <Choice
+            icon={Sparkles}
+            title="Try a sample cover"
+            text="See how it works in one click"
+            busy={loading}
             onClick={() => {
               setLoading(true);
               void onTrySample().finally(() => setLoading(false));
             }}
+          />
+          <button
+            className="mx-auto mt-1 flex items-center gap-1.5 text-[11px] text-neutral-400 hover:text-white"
+            onClick={onOpenHelp}
           >
-            {loading ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />} Try a sample cover
+            <CircleHelp size={13} /> How it works
           </button>
         </div>
         <input
@@ -46,7 +134,7 @@ export function StartScreen({
           hidden
           onChange={(e) => {
             onImportFiles([...(e.target.files ?? [])]);
-            e.target.value = '';
+            e.target.value = "";
           }}
         />
       </div>

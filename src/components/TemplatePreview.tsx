@@ -53,6 +53,16 @@ function TextSvg({ t }: { t: TextLayer }) {
 
 function LayerSvg({ l }: { l: Layer }) {
   if (l.type === 'text') return <TextSvg t={l} />;
+  if (l.type === 'drawing') {
+    // Template drawings span the canvas 1:1 (viewBox = logical size), so points map directly.
+    return (
+      <g opacity={l.opacity}>
+        {l.strokes.map((s, i) => (
+          <polyline key={i} points={s.points.join(' ')} fill="none" stroke={s.color} strokeWidth={s.width} strokeOpacity={s.opacity} strokeLinecap="round" strokeLinejoin="round" />
+        ))}
+      </g>
+    );
+  }
   if (l.type !== 'shape') return null;
   const paint = {
     fill: l.fillEnabled && l.shape !== 'line' ? l.fill : 'none',
@@ -61,6 +71,10 @@ function LayerSvg({ l }: { l: Layer }) {
     strokeDasharray: l.dashed ? `${l.stroke.width * 1.6} ${l.stroke.width * 1.4}` : undefined,
     opacity: l.opacity,
     transform: `rotate(${l.rotation} ${l.x} ${l.y})`,
+    style: {
+      mixBlendMode: l.blendMode === 'source-over' ? undefined : l.blendMode,
+      filter: l.shadow ? 'drop-shadow(0 18px 24px rgba(0,0,0,0.45))' : undefined,
+    },
   };
   if (l.shape === 'ellipse') return <ellipse cx={l.x} cy={l.y} rx={l.width / 2} ry={l.height / 2} {...paint} />;
   if (l.shape === 'line') return <line x1={l.x - l.width / 2} x2={l.x + l.width / 2} y1={l.y} y2={l.y} {...paint} />;

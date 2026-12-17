@@ -14,6 +14,11 @@ export const ShapeNode = memo(function ShapeNode({ layer, handlers: h }: { layer
     strokeWidth: stroke.width,
     strokeEnabled: stroke.width > 0,
     dash,
+    shadowEnabled: layer.shadow,
+    shadowColor: '#000',
+    shadowBlur: Math.max(w, hgt) * 0.05,
+    shadowOffsetY: Math.max(w, hgt) * 0.02,
+    shadowOpacity: 0.45,
     globalCompositeOperation: layer.blendMode,
     perfectDrawEnabled: false,
   };

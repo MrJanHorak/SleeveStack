@@ -146,6 +146,7 @@ function ShapeSection({ layer }: { layer: ShapeLayer }) {
           <Toggle label="Dashed" checked={layer.dashed} onChange={(dashed) => set({ dashed })} />
         </div>
       )}
+      {!line && <Toggle label="Shadow" checked={layer.shadow} onChange={(shadow) => set({ shadow })} />}
       {layer.shape === 'rect' && (
         <Slider
           label="Corner radius"

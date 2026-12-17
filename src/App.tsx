@@ -69,7 +69,7 @@ function Workspace() {
 
   /** Sample cover: apply a template, then generated photos drop into its frames. */
   const trySample = async () => {
-    const t = templateById('film-strip');
+    const t = templateById('polaroid-trio');
     if (!t) return;
     const built = buildTemplate(t, state.doc, fittedHeight);
     dispatch({ type: 'applyTemplate', layout: t.id, canvas: built.canvas, layers: built.layers });
@@ -77,7 +77,7 @@ function Workspace() {
   };
   const showStart = state.doc.layers.length === 0 && persistence.status !== 'restoring';
   const startScreen = showStart && (
-    <StartScreen onImportFiles={(f) => void importFiles(f)} onOpenTemplates={() => setGalleryOpen(true)} onTrySample={trySample} />
+    <StartScreen onImportFiles={(f) => void importFiles(f)} onOpenTemplates={() => setGalleryOpen(true)} onOpenHelp={() => setHelpOpen(true)} onTrySample={trySample} />
   );
 
   // Crop and draw mode keep their Done/Cancel controls in the Edit sheet: open it for them.
@@ -218,7 +218,7 @@ function Workspace() {
       )}
 
       {galleryOpen && <TemplateGallery onClose={() => setGalleryOpen(false)} />}
-      {helpOpen && <HelpDialog touch={window.matchMedia('(pointer: coarse)').matches} onClose={() => setHelpOpen(false)} />}
+      {helpOpen && <HelpDialog touch={window.matchMedia('(pointer: coarse)').matches} onClose={() => setHelpOpen(false)} onOpenTemplates={() => setGalleryOpen(true)} />}
       {exportOpen && <ExportDialog stageRef={stageRef} projectName={state.doc.name} onClose={() => setExportOpen(false)} />}
     </div>
   );

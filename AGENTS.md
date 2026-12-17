@@ -24,15 +24,14 @@ Definition of done for any change: typecheck, lint, test and build all pass with
 ```
 src/types/project.ts      Serializable doc model (Project, CanvasSettings, ImageLayer, TextLayer…). JSON only.
 src/state/editorStore.ts  Pure reducer + snapshot undo/redo (HISTORY_LIMIT). Tested.
-src/state/factories.ts    Layer/project constructors, ids.
+src/state/factories.ts    Layer/project constructors, ids. editorContext.ts: React context + useEditor().
 src/state/assetCache.ts   Runtime Map<assetId, {blob, ImageBitmap, thumbUrl}>. Never serialized.
-src/state/editorContext.ts  React context + useEditor().
 src/utils/imageLoader.ts  File → EXIF-oriented ImageBitmap (long edge ≤ 4096) + thumbnail.
 src/utils/exportCover.ts  Stage → exact N×N canvas → JPG/PNG under 4 MB. Tested.
 src/utils/cropMath.ts     Pure no-stretch crop math (normalized crop windows). Tested.
 src/utils/snapping.ts     Pure snap-to-canvas/safe-zone/object math. Tested.
 src/utils/layouts.ts      Photo-layout slots + placeInSlot (no-stretch, slot styles). Tested.
-src/utils/templates.ts    Design templates as data + pure buildTemplate (keeps photos/title). Tested.
+src/utils/templates.ts    20 templates as data + pure buildTemplate (keeps photos/title, hides extras). Tested.
 src/utils/legibility.ts   WCAG contrast + 48px size grades; ReadabilityCheck hides `.text-glyph`. Tested.
 src/utils/drawing.ts      Pure stroke math: point thinning, stroke eraser, canvas→viewBox mapping. Tested.
 src/utils/textLayout.ts   Text measuring (off-stage Konva.Text); font size = % of canvas height.
@@ -95,5 +94,6 @@ Shift while rotating = 15° steps · Alt while dragging = no snapping · B draw 
 - Phase 4 ✅ vector drawing layers (pen/marker/stroke eraser, mouse/pen/touch), README + screenshots.
 - Phase 5 ✅ phone layout < 900px (`App.tsx` compact shell: header menu, bottom sheets, tab bar),
   pinch-zoom/two-finger pan in `CanvasStage`, `(pointer: coarse)` touch sizing in `index.css`.
-- Phase 6 ✅ shapes, 9 templates + gallery (`applyTemplate`), readability check, StartScreen/sample art, help.
+- Phase 6 ✅ shapes, 20 templates + gallery, readability check, StartScreen/sample art, HelpDialog.
+  Template confetti/snow = one `DrawingLayer` with `decoration: true` (replaced by the next template).
 - Next: snapping during resize; bundled open-licence fonts.

@@ -152,6 +152,7 @@ function parseLayer(v: unknown, i: number): Layer {
           points: (pts as unknown[]).map((p) => num(p, 'stroke.point', -1e6, 1e6)),
         };
       }),
+      ...(o.decoration === undefined ? {} : { decoration: bool(o.decoration, `${w}.decoration`) }),
     };
     return layer;
   }
@@ -166,6 +167,8 @@ function parseLayer(v: unknown, i: number): Layer {
       stroke: { width: num(stroke.width, 'stroke.width', 0, 500), color: color(stroke.color, 'stroke.color') },
       dashed: bool(o.dashed, `${w}.dashed`),
       cornerRadius: num(o.cornerRadius, `${w}.cornerRadius`, 0),
+      // Added after the first shape release: absent = no shadow.
+      shadow: o.shadow === undefined ? false : bool(o.shadow, `${w}.shadow`),
     };
     return layer;
   }

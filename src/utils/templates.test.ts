@@ -66,7 +66,7 @@ describe('templates', () => {
     const out = texts(built);
     expect(out.find((l) => l.name === 'Title')?.text).toBe('MY TITLE');
     expect(out.find((l) => l.name === 'Kicker')?.text).toBe('second kicker');
-    expect(out.map((l) => l.text)).toContain('third');
+    expect(out.find((l) => l.text === 'third')?.visible).toBe(false);
     expect(built.layers.at(-1)?.type).toBe('drawing');
   });
 
@@ -93,5 +93,20 @@ describe('photoInsertIndex', () => {
     const withPhoto = docWith(1);
     expect(photoInsertIndex('vinyl', [...built.layers.slice(0, 3), withPhoto.layers[0], ...built.layers.slice(3)])).toBe(4);
     expect(photoInsertIndex('grid-2', built.layers)).toBeUndefined();
+  });
+});
+
+describe('decorations', () => {
+  it('are one drawing layer, replaced by the next template while user drawings stay', () => {
+    const birthday = templateById('birthday');
+    const holiday = templateById('holiday');
+    if (!birthday || !holiday) throw new Error('missing');
+    const user = { ...createDrawingLayer(), strokes: [{ tool: 'pen' as const, color: '#ffffff', width: 4, opacity: 1, points: [0, 0, 9, 9] }] };
+    const first = buildTemplate(birthday, { ...createEmptyProject(), layers: [user] }, fit);
+    const confetti = first.layers.filter((l) => l.type === 'drawing' && l.decoration);
+    expect(confetti).toHaveLength(1);
+    const second = buildTemplate(holiday, { ...createEmptyProject(), layers: first.layers }, fit);
+    const drawings = second.layers.filter((l) => l.type === 'drawing');
+    expect(drawings.map((l) => l.name)).toEqual(['Snow', user.name]);
   });
 });

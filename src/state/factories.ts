@@ -112,6 +112,7 @@ export function createShapeLayer(partial: Partial<Omit<ShapeLayer, 'id' | 'type'
     stroke: { width: 0, color: '#ffffff' },
     dashed: false,
     cornerRadius: 0,
+    shadow: false,
     ...partial,
   };
 }

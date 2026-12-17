@@ -11,7 +11,10 @@ your images are never uploaded.
 
 Open the app and pick one of three starts: **Add photos**, **Browse templates**, or **Try a
 sample cover** (made from generated artwork, so nothing is downloaded). The **?** button (or the
-`?` key) explains the basics, the shortcuts and the touch gestures at any time.
+`?` key) opens an illustrated guide: the five steps, tips for covers that read when tiny, every
+shortcut and touch gesture, and where your data lives.
+
+![The in-app guide: five illustrated steps, cover tips, shortcuts and touch gestures](docs/screenshots/help.jpg)
 
 ## Features
 
@@ -22,14 +25,19 @@ sample cover** (made from generated artwork, so nothing is downloaded). The **?*
 - **Crop without stretching:** double-click a photo (or press Enter), drag to pan, and
   scroll to zoom. Fit/Fill/Center are one click each.
 - **Text:** double-click to edit on the canvas. Size presets, letter spacing, line height,
-  pill or strip backings and shadow. Fonts are the ones already on your computer, so nothing is
-  downloaded.
-- **Templates (new):** nine complete designs — Big Type, Mixtape, Vinyl, Film Strip, Duotone,
-  Magazine, Moodboard, Minimal and Year in Review. Applying one keeps your photos (they drop into
-  the template's frames; extra photos are hidden, not deleted), carries your title over, and
-  leaves every layer editable. One Undo puts everything back.
-- **Shapes (new):** rectangles, ellipses and lines with fill, outline, dashes and rounded
-  corners — for labels, badges, frames and dividers.
+  pill or strip backings and shadow. Fonts (including a handwritten style) are the ones already
+  on your computer, so nothing is downloaded.
+- **Templates (new):** 20 complete designs in four groups:
+  - *Photo & film:* Polaroid, Polaroid Pile, Film Strip, Film Roll, Contact Sheet, Slide, Moodboard
+  - *Bold type:* Big Type, Duotone, Magazine, Minimal, Retro Sunset
+  - *Music:* Mixtape, Vinyl
+  - *Occasions:* Birthday, Wedding, Holiday, Halloween, New Year's Eve, Year in Review
+
+  Applying one keeps your photos (they drop into the template's frames), carries your title
+  over, and leaves every layer editable. Extra photos and text are hidden, not deleted. One Undo
+  puts everything back.
+- **Shapes (new):** rectangles, ellipses and lines with fill, outline, dashes, rounded corners
+  and a drop shadow — for labels, badges, frames and dividers.
 - **Drawing:** press **B** or click **Draw** to doodle on a new transparent layer with a
   pen, marker or eraser. Works with a mouse, pen or touch. Strokes are vectors, so a drawing can
   be moved, resized and rotated like any other layer without blurring. Drawing never changes
@@ -47,7 +55,7 @@ sample cover** (made from generated artwork, so nothing is downloaded). The **?*
   layers. Hold Alt to drag freely.
 - **Undo/redo** for every change (Ctrl+Z / Ctrl+Shift+Z).
 
-![The template gallery: nine designs with live previews, plus photo-only layouts](docs/screenshots/templates.jpg)
+![The template gallery: 20 designs grouped into Photo & film, Bold type, Music and Occasions](docs/screenshots/templates.jpg)
 
 ![Draw mode: pen, marker and eraser on their own transparent layer](docs/screenshots/draw-mode.png)
 

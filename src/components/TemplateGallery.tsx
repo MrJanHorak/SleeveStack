@@ -3,10 +3,10 @@
  * title over) and plain photo layouts (only move photos). Both are one undo step.
  */
 import { X } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useEditor } from '../state/editorContext';
 import { LAYOUTS, layoutSlots, type LayoutId } from '../utils/layouts';
-import { TEMPLATES, buildTemplate, type Template } from '../utils/templates';
+import { TEMPLATE_CATEGORIES, TEMPLATES, buildTemplate, type Template, type TemplateCategory } from '../utils/templates';
 import { fittedHeight } from '../utils/textLayout';
 import { TemplatePreview } from './TemplatePreview';
 
@@ -30,8 +30,27 @@ export function LayoutIcon({ id, className = 'h-5 w-5' }: { id: LayoutId; classN
   );
 }
 
+function TemplateCard({ t, onPick }: { t: Template; onPick: (t: Template) => void }) {
+  return (
+    <button
+      className="group rounded-lg border border-white/10 bg-black/20 p-2 text-left transition hover:-translate-y-0.5 hover:border-[#1ed760]/60 focus-visible:border-[#1ed760]"
+      onClick={() => onPick(t)}
+    >
+      <TemplatePreview template={t} className="block aspect-square w-full rounded-md shadow-[0_6px_18px_rgba(0,0,0,0.35)]" />
+      <span className="mt-2 block text-[13px] font-semibold text-neutral-100">{t.label}</span>
+      <span className="block text-[11px] leading-snug text-neutral-500">
+        {t.description}
+        {t.slots.length > 0 && ` · ${t.slots.length} photo${t.slots.length === 1 ? '' : 's'}`}
+      </span>
+    </button>
+  );
+}
+
+const GRID = 'grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4';
+
 export function TemplateGallery({ onClose }: { onClose: () => void }) {
   const { state, dispatch } = useEditor();
+  const [category, setCategory] = useState<TemplateCategory | 'all'>('all');
   const photoCount = state.doc.layers.filter((l) => l.type === 'image').length;
 
   useEffect(() => {
@@ -74,25 +93,31 @@ export function TemplateGallery({ onClose }: { onClose: () => void }) {
           </button>
         </div>
         <div className="min-h-0 overflow-y-auto p-4">
-          <p className="label mb-2">Designs</p>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            {TEMPLATES.map((t) => (
+          <div className="mb-3 flex flex-wrap gap-1.5" role="tablist" aria-label="Template categories">
+            {[{ id: 'all' as const, label: `All ${TEMPLATES.length}` }, ...TEMPLATE_CATEGORIES].map((c) => (
               <button
-                key={t.id}
-                className="group rounded-lg border border-white/10 bg-black/20 p-2 text-left transition hover:border-[#1ed760]/60 focus-visible:border-[#1ed760]"
-                onClick={() => applyTemplate(t)}
+                key={c.id}
+                role="tab"
+                aria-selected={category === c.id}
+                className={`rounded-full px-3 py-1 text-xs font-medium transition ${category === c.id ? 'bg-[#1ed760] text-black' : 'bg-white/5 text-neutral-300 hover:bg-white/10'}`}
+                onClick={() => setCategory(c.id)}
               >
-                <TemplatePreview template={t} className="block aspect-square w-full rounded-md" />
-                <span className="mt-2 block text-[13px] font-semibold text-neutral-100">{t.label}</span>
-                <span className="block text-[11px] leading-snug text-neutral-500">
-                  {t.description}
-                  {t.slots.length > 0 && ` · ${t.slots.length} photo${t.slots.length === 1 ? '' : 's'}`}
-                </span>
+                {c.label}
               </button>
             ))}
           </div>
+          {(category === 'all' ? TEMPLATE_CATEGORIES : TEMPLATE_CATEGORIES.filter((c) => c.id === category)).map((c) => (
+            <section key={c.id} className="mb-5">
+              {category === 'all' && <p className="label mb-2">{c.label}</p>}
+              <div className={GRID}>
+                {TEMPLATES.filter((t) => t.category === c.id).map((t) => (
+                  <TemplateCard key={t.id} t={t} onPick={applyTemplate} />
+                ))}
+              </div>
+            </section>
+          ))}
 
-          <p className="label mt-5 mb-1">Photo layouts</p>
+          <p className="label mt-2 mb-1">Photo layouts</p>
           <p className="mb-2 text-[11px] text-neutral-500">Only arranges your photos; text, shapes and colours stay as they are.</p>
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
             {LAYOUTS.map((l) => (

@@ -121,6 +121,8 @@ export interface DrawingLayer extends LayerBase {
   type: 'drawing';
   viewBox: { width: number; height: number };
   strokes: DrawStroke[];
+  /** Drawn by a template (confetti, snow…): replaced, not kept, when another template is applied. */
+  decoration?: boolean;
 }
 
 export type ShapeKind = 'rect' | 'ellipse' | 'line';
@@ -139,6 +141,8 @@ export interface ShapeLayer extends LayerBase {
   dashed: boolean;
   /** Rect only, logical px. */
   cornerRadius: number;
+  /** Soft drop shadow (e.g. a polaroid card lifting off the background). */
+  shadow: boolean;
 }
 
 export type Layer = ImageLayer | TextLayer | DrawingLayer | ShapeLayer;
