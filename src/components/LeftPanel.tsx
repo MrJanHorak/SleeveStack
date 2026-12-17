@@ -1,17 +1,32 @@
-import { ImagePlus, Loader2 } from 'lucide-react';
+import { ImagePlus, Loader2, Type } from 'lucide-react';
 import { useRef } from 'react';
+import { useEditor } from '../state/editorContext';
+import { createTextLayer } from '../state/factories';
+import { fittedHeight } from '../utils/textLayout';
 import { LayersPanel } from './LayersPanel';
 
 export function LeftPanel({ onImportFiles, importing }: { onImportFiles: (files: File[]) => void; importing: boolean }) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const { state, dispatch } = useEditor();
+  const addText = () => {
+    // Stack new titles downward a little so repeated clicks don't overlap exactly.
+    const n = state.doc.layers.filter((l) => l.type === 'text').length;
+    const layer = createTextLayer({ y: 540 + (n % 4) * 120 });
+    dispatch({ type: 'addLayers', layers: [{ ...layer, height: fittedHeight(layer) }] });
+  };
 
   return (
     <aside className="panel flex w-64 shrink-0 flex-col border-r">
       <div className="space-y-2 border-b border-white/5 p-3">
-        <button className="btn w-full justify-center py-2" onClick={() => inputRef.current?.click()} disabled={importing}>
-          {importing ? <Loader2 size={15} className="animate-spin" /> : <ImagePlus size={15} />}
-          Add images
-        </button>
+        <div className="grid grid-cols-2 gap-2">
+          <button className="btn justify-center py-2" onClick={() => inputRef.current?.click()} disabled={importing}>
+            {importing ? <Loader2 size={15} className="animate-spin" /> : <ImagePlus size={15} />}
+            Images
+          </button>
+          <button className="btn justify-center py-2" onClick={addText}>
+            <Type size={15} /> Text
+          </button>
+        </div>
         <input
           ref={inputRef}
           type="file"

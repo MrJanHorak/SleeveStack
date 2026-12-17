@@ -1,0 +1,61 @@
+import { strToU8, zipSync } from 'fflate';
+import { describe, expect, it } from 'vitest';
+import { createImageLayer, createTextLayer } from '../state/factories';
+import type { AssetMeta, Project } from '../types/project';
+import { createBundle, readBundle } from './projectBundle';
+import { ProjectFormatError, parseProject } from './projectSchema';
+
+const meta: AssetMeta = { id: 'asset_1', name: 'photo.jpg', mimeType: 'image/jpeg', width: 4000, height: 3000 };
+
+function sampleDoc(): Project {
+  const img = { ...createImageLayer(meta), x: 123.5, rotation: 33, crop: { x: 0.1, y: 0.2, width: 0.5, height: 0.6 } };
+  return {
+    version: 1,
+    id: 'proj_test',
+    name: 'Late night',
+    canvas: { background: { kind: 'gradient', from: '#112233', to: '#445566', angle: 45 }, grain: { enabled: true, amount: 0.3 }, tint: { enabled: false, color: '#ff0000', amount: 0.1 } },
+    layers: [img, createTextLayer({ text: 'HELLO' })],
+    assets: { [meta.id]: meta },
+  };
+}
+
+describe('.sleeve bundle', () => {
+  it('round-trips the doc and original bytes exactly', async () => {
+    const doc = sampleDoc();
+    const bytes = new Uint8Array([0xff, 0xd8, 1, 2, 3, 0xff, 0xd9]);
+    const bundle = await createBundle(doc, () => new Blob([bytes], { type: 'image/jpeg' }));
+    const { doc: back, blobs } = await readBundle(bundle);
+    expect(back).toEqual(doc);
+    const blob = blobs.get(meta.id);
+    expect(blob).toBeDefined();
+    expect(new Uint8Array(await (blob as Blob).arrayBuffer())).toEqual(bytes);
+  });
+
+  it('rejects non-zip files and zips without our manifest', async () => {
+    await expect(readBundle(new Blob(['hello']))).rejects.toBeInstanceOf(ProjectFormatError);
+    const other = new Blob([zipSync({ 'readme.txt': strToU8('x') })]);
+    await expect(readBundle(other)).rejects.toThrow(/missing project.json/);
+  });
+
+  it('rejects a bundle whose image is missing', async () => {
+    const zip = zipSync({ 'project.json': strToU8(JSON.stringify({ format: 'sleevestack', version: 1, doc: sampleDoc() })) });
+    await expect(readBundle(new Blob([zip]))).rejects.toThrow(/missing the image/);
+  });
+});
+
+describe('parseProject', () => {
+  it('rejects unsafe ids, bad colours and dangling asset refs', () => {
+    const doc = sampleDoc();
+    expect(() => parseProject({ ...doc, layers: [{ ...doc.layers[0], id: '../etc' }] })).toThrow(ProjectFormatError);
+    expect(() => parseProject({ ...doc, canvas: { ...doc.canvas, background: { kind: 'solid', color: 'url(x)' } } })).toThrow(ProjectFormatError);
+    expect(() => parseProject({ ...doc, assets: {} })).toThrow(/missing asset/);
+  });
+
+  it('drops unknown keys and clamps out-of-range numbers', () => {
+    const doc = sampleDoc();
+    const parsed = parseProject({ ...doc, evil: true, layers: [{ ...doc.layers[0], opacity: 7, extra: 'x' }] });
+    expect(parsed).not.toHaveProperty('evil');
+    expect(parsed.layers[0]).not.toHaveProperty('extra');
+    expect(parsed.layers[0].opacity).toBe(1);
+  });
+});

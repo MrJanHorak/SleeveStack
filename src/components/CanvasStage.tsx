@@ -3,20 +3,25 @@
  * Layer coordinates are ALWAYS logical; the Stage `scale` is the only place display size enters.
  *
  * Konva layers (bottom → top):
- *   background  – solid / gradient fill
- *   content     – user layers (bottom-most first)
- *   ui-chrome   – Transformer, snap guides, safe zone, crop ghost. Hidden by the export pipeline.
+ *   artwork     – background, user layers (bottom-most first), mood overlays (tint, grain).
+ *                 One canvas on purpose: blend modes only composite within a single Konva layer.
+ *   ui-chrome   – Transformer, snap guides, safe zone, crop ghost, pasteboard. Hidden on export.
  */
 import type Konva from 'konva';
 import { Maximize, Minus, Plus } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import { Layer as KLayer, Rect, Stage, Transformer } from 'react-konva';
+import { Group, Layer as KLayer, Rect, Stage, Text as KText, Transformer } from 'react-konva';
 import { useEditor } from '../state/editorContext';
 import type { EditorState } from '../state/editorStore';
 import { LOGICAL_SIZE, type Background } from '../types/project';
 import { SAFE_ZONE_INSET, boxTargets, canvasTargets, computeSnap, mergeTargets, type Box, type Guide } from '../utils/snapping';
 import { CROP_GHOST_NAME, CropOverlay } from './CropOverlay';
 import { ImageNode } from './nodes/ImageNode';
+import { MoodOverlay } from './nodes/MoodOverlay';
+import { TextNode } from './nodes/TextNode';
+import { TextEditorOverlay } from './TextEditorOverlay';
+import { fittedHeight } from '../utils/textLayout';
+import { emptySlots, layoutSlots, type Slot } from '../utils/layouts';
 import type { NodeHandlers } from './nodes/types';
 import { SnapGuides } from './SnapGuides';
 
@@ -77,6 +82,28 @@ function logicalRect(node: Konva.Node, stage: Konva.Stage): Box {
   return { x: (r.x - stage.x()) / s, y: (r.y - stage.y()) / s, width: r.width / s, height: r.height / s };
 }
 
+/** Dashed placeholders for a layout starter's empty slots (ui-chrome: never exported). */
+function SlotGuides({ slots, scale }: { slots: Slot[]; scale: number }) {
+  return (
+    <>
+      {slots.map((s) => (
+        <Group key={`${s.x}:${s.y}`} x={s.x} y={s.y} offsetX={s.width / 2} offsetY={s.height / 2} rotation={s.rotation} listening={false}>
+          <Rect width={s.width} height={s.height} fill="rgba(30,215,96,0.06)" stroke="rgba(30,215,96,0.7)" strokeWidth={1.5 / scale} dash={[8 / scale, 6 / scale]} />
+          <KText
+            width={s.width}
+            height={s.height}
+            align="center"
+            verticalAlign="middle"
+            text="Add or drop an image"
+            fontSize={13 / scale}
+            fill="rgba(255,255,255,0.55)"
+          />
+        </Group>
+      ))}
+    </>
+  );
+}
+
 /** Dims everything outside the cover square (pasteboard). Lives in ui-chrome, so never exported. */
 function PasteboardMask({ scale }: { scale: number }) {
   const big = 20000;
@@ -101,6 +128,7 @@ export function CanvasStage({ stageRef }: { stageRef: RefObject<Konva.Stage | nu
   const [viewport, setViewport] = useState({ width: 640, height: 640 });
   const [zoom, setZoom] = useState<number | null>(null); // null = fit
   const shift = useShiftKey();
+  const [editingTextId, setEditingTextId] = useState<string | null>(null);
 
   // Latest state for the stable, id-based node handlers below.
   const stateRef = useRef<EditorState>(state);
@@ -135,6 +163,8 @@ export function CanvasStage({ stageRef }: { stageRef: RefObject<Konva.Stage | nu
   const selected = doc.layers.find((l) => l.id === selectedId) ?? null;
   const attachable = !cropId && selected && selected.visible && !selected.locked ? selected.id : null;
   const cropLayer = doc.layers.find((l) => l.id === cropId);
+  const editingLayer = doc.layers.find((l) => l.id === editingTextId);
+  const editingText = editingLayer?.type === 'text' ? editingLayer : null;
 
   // Attach the Transformer to the selected node (looked up by id on the stage).
   useEffect(() => {
@@ -151,7 +181,9 @@ export function CanvasStage({ stageRef }: { stageRef: RefObject<Konva.Stage | nu
     return {
       onSelect: (id) => dispatch({ type: 'select', id }),
       onDblClick: (id) => {
-        if (find(id)?.type === 'image') dispatch({ type: 'enterCrop', id });
+        const layer = find(id);
+        if (layer?.type === 'image') dispatch({ type: 'enterCrop', id });
+        if (layer?.type === 'text' && !layer.locked) setEditingTextId(id);
       },
       onDragMove: (id, e) => {
         const { view: v, doc: d } = stateRef.current;
@@ -181,17 +213,33 @@ export function CanvasStage({ stageRef }: { stageRef: RefObject<Konva.Stage | nu
         const layer = find(id);
         if (!layer) return;
         const n = e.target;
-        const width = Math.max(MIN_LOGICAL_SIZE, layer.width * Math.abs(n.scaleX()));
-        const height = Math.max(MIN_LOGICAL_SIZE, layer.height * Math.abs(n.scaleY()));
-        // Bake scale into width/height so the document never stores scale.
+        const sx = Math.abs(n.scaleX());
+        const sy = Math.abs(n.scaleY());
+        const rotation = ((n.rotation() % 360) + 360) % 360;
         n.scale({ x: 1, y: 1 });
+        if (layer.type === 'text') {
+          // Corner (uniform) scaling resizes the type; edge drags only change the wrap width.
+          const uniform = Math.abs(sx - sy) < 0.01;
+          const next = {
+            ...layer,
+            width: Math.max(MIN_LOGICAL_SIZE, layer.width * sx),
+            fontSizePct: uniform ? Math.min(0.6, Math.max(0.01, layer.fontSizePct * sy)) : layer.fontSizePct,
+          };
+          const height = fittedHeight(next);
+          n.offset({ x: next.width / 2, y: height / 2 });
+          dispatch({
+            type: 'updateLayer',
+            id,
+            patch: { x: n.x(), y: n.y(), width: next.width, height, fontSizePct: next.fontSizePct, rotation },
+            commit: true,
+          });
+          return;
+        }
+        // Bake scale into width/height so the document never stores scale.
+        const width = Math.max(MIN_LOGICAL_SIZE, layer.width * sx);
+        const height = Math.max(MIN_LOGICAL_SIZE, layer.height * sy);
         n.offset({ x: width / 2, y: height / 2 });
-        dispatch({
-          type: 'updateLayer',
-          id,
-          patch: { x: n.x(), y: n.y(), width, height, rotation: ((n.rotation() % 360) + 360) % 360 },
-          commit: true,
-        });
+        dispatch({ type: 'updateLayer', id, patch: { x: n.x(), y: n.y(), width, height, rotation }, commit: true });
       },
     };
   }, [dispatch]);
@@ -208,7 +256,7 @@ export function CanvasStage({ stageRef }: { stageRef: RefObject<Konva.Stage | nu
     <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
       <div ref={containerRef} className="relative min-h-0 flex-1 overflow-auto">
         <div className="absolute top-0 left-0">
-          <div>
+          <div className="relative">
             <Stage
               ref={stageRef}
               width={stageW}
@@ -220,13 +268,16 @@ export function CanvasStage({ stageRef }: { stageRef: RefObject<Konva.Stage | nu
               onMouseDown={onStagePointerDown}
               onTouchStart={onStagePointerDown}
             >
-              <KLayer>
+              <KLayer name="artwork">
                 <BackgroundRect bg={doc.canvas.background} />
-              </KLayer>
-              <KLayer>
                 {doc.layers.map((layer) =>
-                  layer.type === 'image' ? <ImageNode key={layer.id} layer={layer} handlers={handlers} cropping={layer.id === cropId} /> : null,
+                  layer.type === 'image' ? (
+                    <ImageNode key={layer.id} layer={layer} handlers={handlers} cropping={layer.id === cropId} />
+                  ) : (
+                    <TextNode key={layer.id} layer={layer} handlers={handlers} editing={layer.id === editingTextId} />
+                  ),
                 )}
+                <MoodOverlay canvas={doc.canvas} />
               </KLayer>
               <KLayer name={UI_CHROME_NAME}>
                 <PasteboardMask scale={scale} />
@@ -242,6 +293,7 @@ export function CanvasStage({ stageRef }: { stageRef: RefObject<Konva.Stage | nu
                     listening={false}
                   />
                 )}
+                {view.layout && <SlotGuides slots={emptySlots(layoutSlots(view.layout), doc.layers)} scale={scale} />}
                 <SnapGuides register={registerGuides} scale={scale} />
                 {cropLayer?.type === 'image' && <CropOverlay layer={cropLayer} scale={scale} dispatch={dispatch} />}
                 <Transformer
@@ -264,6 +316,22 @@ export function CanvasStage({ stageRef }: { stageRef: RefObject<Konva.Stage | nu
                 />
               </KLayer>
             </Stage>
+            {editingText && (
+              <TextEditorOverlay
+                key={editingText.id}
+                layer={editingText}
+                scale={scale}
+                originX={originX}
+                originY={originY}
+                onCancel={() => setEditingTextId(null)}
+                onCommit={(text) => {
+                  setEditingTextId(null);
+                  if (!text.trim()) dispatch({ type: 'deleteLayer', id: editingText.id });
+                  else if (text !== editingText.text)
+                    dispatch({ type: 'updateLayer', id: editingText.id, patch: { text, height: fittedHeight({ ...editingText, text }) }, commit: true });
+                }}
+              />
+            )}
           </div>
         </div>
       </div>

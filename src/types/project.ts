@@ -4,6 +4,8 @@
  * Runtime image data lives in `state/assetCache.ts`, keyed by AssetId.
  */
 
+import type { LayoutId } from '../utils/layouts';
+
 export type LayerId = string;
 export type AssetId = string;
 
@@ -49,11 +51,11 @@ export interface CropRect {
 }
 
 export interface Adjustments {
-  /** -1..1, 0 = unchanged */
+  /** -0.5..0.5 → CSS brightness(1 + v); 0 = unchanged */
   brightness: number;
-  /** -100..100, 0 = unchanged */
+  /** -50..50 → CSS contrast(1 + v/100); 0 = unchanged */
   contrast: number;
-  /** -2..2 (Konva HSL saturation), 0 = unchanged, -2 ≈ grayscale */
+  /** -1..1 → CSS saturate(1 + v); 0 = unchanged, -1 = no colour */
   saturation: number;
   grayscale: boolean;
 }
@@ -132,6 +134,8 @@ export interface Project {
 
 /** Editor UI preferences that are not part of the cover itself (not in undo history). */
 export interface ViewSettings {
+  /** Active layout starter: its empty slots show as guides and receive newly imported images. */
+  layout: LayoutId | null;
   showSafeZone: boolean;
   snapping: boolean;
   /** When false, Transformer distorts freely and shows edge anchors. */

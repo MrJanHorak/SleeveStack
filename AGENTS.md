@@ -31,7 +31,15 @@ src/utils/imageLoader.ts  File → EXIF-oriented ImageBitmap (long edge ≤ 4096
 src/utils/exportCover.ts  Stage → exact N×N canvas → JPG/PNG under 4 MB. Tested.
 src/utils/cropMath.ts     Pure no-stretch crop math (normalized crop windows). Tested.
 src/utils/snapping.ts     Pure snap-to-canvas/safe-zone/object math. Tested.
-src/components/CanvasStage.tsx  Konva stage (pasteboard): background | content | ui-chrome layers.
+src/utils/layouts.ts      Layout starter slots + placeInSlot (no-stretch). Tested.
+src/utils/textLayout.ts   Text measuring (off-stage Konva.Text); font size = % of canvas height.
+src/utils/storage.ts      IndexedDB: `sleevestack-project/kv` manifest + `sleevestack-assets/blobs`.
+src/utils/projectBundle.ts  `.sleeve` = zip { project.json, assets/<id> } via fflate. Tested.
+src/utils/projectSchema.ts  Strict validator for stored/imported JSON (untrusted input). Tested.
+src/hooks/useLocalPersistence.ts  Restore → debounced autosave, backup import/export, Clear Local Data.
+src/components/CanvasStage.tsx  Konva stage (pasteboard): `artwork` layer | `ui-chrome` layer.
+src/components/SpotifyPreviewRail.tsx  48/120/300 previews from `artwork.toCanvas` (debounced).
+src/components/TextEditorOverlay.tsx   <textarea> positioned over a text layer for in-place editing.
 src/components/CropOverlay.tsx  Crop-mode ghost (ui-chrome). Pan = drag, zoom = wheel/slider.
 src/components/LayersPanel.tsx  dnd-kit sortable list + z-order buttons.
 src/components/nodes/*    One memoized Konva node per layer type; id-based stable handlers.
@@ -61,6 +69,12 @@ src/hooks/useKeyboardShortcuts.ts  Global shortcuts (skips inputs and focused so
 8. **Exports:** exact square, sRGB canvas default, JPG quality steps 0.92→0.5 until ≤ 3.8 MB,
    PNG > 4 MB → warn + offer optimized JPG.
 9. Strict TS, no `any` (lint-enforced). Keep UI layout out of `utils/`.
+10. **One artwork layer.** Background, user layers and mood overlays (tint, grain) share the Konva
+    layer named `artwork`; canvas blend modes only composite within one canvas.
+11. **Adjustments use native `ctx.filter`** inside the image sceneFunc (no node caching), so exports at
+    any pixelRatio are adjusted at full resolution. Safari < 18 ignores them (renders unadjusted).
+12. **Persistence never saves before restore finishes** (StrictMode-safe), and every stored or imported
+    project goes through `parseProject`. An empty doc clears storage instead of saving.
 
 ## Shortcuts
 Ctrl/Cmd+Z undo · Ctrl/Cmd+Shift+Z / Ctrl+Y redo · Delete/Backspace delete · Arrows 1px / Shift 10px ·
@@ -70,5 +84,6 @@ Shift while rotating = 15° steps · Alt while dragging = no snapping. Ignored w
 ## Roadmap
 - Phase 1 ✅ scaffold, multi-image import (picker/drop/paste, EXIF), move/resize/rotate, z-order, export + 4 MB guard.
 - Phase 2 ✅ dnd-kit layer reorder + rename, crop mode, shortcuts, snapping + guides, full inspector, pasteboard.
-- Phase 3: text layers + textarea editing, layout starters, filters/grain/tint, Spotify preview rail,
-  IndexedDB autosave + Clear Local Data, `.sleeve` zip import/export (fflate), mobile notice.
+- Phase 3 ✅ text layers + textarea editing, layout starters, filters/grain/tint/gradient, preview rail,
+  IndexedDB autosave + Clear Local Data, `.sleeve` import/export, mobile notice.
+- Phase 4 (proposed): vector drawing layers (own transparent layer, strokes as JSON).

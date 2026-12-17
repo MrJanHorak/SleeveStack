@@ -1,17 +1,51 @@
 import type Konva from 'konva';
-import { ImageDown, X } from 'lucide-react';
+import { ImageDown, Info, MonitorSmartphone, X } from 'lucide-react';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { CanvasStage } from './components/CanvasStage';
 import { ExportDialog } from './components/ExportDialog';
 import { Inspector } from './components/Inspector';
 import { LeftPanel } from './components/LeftPanel';
+import { SpotifyPreviewRail } from './components/SpotifyPreviewRail';
 import { Toolbar } from './components/Toolbar';
 import { useImageImport } from './hooks/useImageImport';
 import { isTypingTarget, useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
+import { useLocalPersistence } from './hooks/useLocalPersistence';
 import { assetCache } from './state/assetCache';
 import { EditorContext, useEditor } from './state/editorContext';
 import { createInitialState, editorReducer, referencedAssetIds } from './state/editorStore';
 import { imageFilesFrom } from './utils/imageLoader';
+import { BUNDLE_EXT } from './utils/projectBundle';
+
+const NARROW_QUERY = '(max-width: 899px)';
+
+/** Desktop-first editor: on narrow screens, explain instead of rendering a cramped UI. */
+function useNarrowScreen(): boolean {
+  const [narrow, setNarrow] = useState(() => window.matchMedia(NARROW_QUERY).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(NARROW_QUERY);
+    const on = () => setNarrow(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return narrow;
+}
+
+function MobileNotice({ onContinue }: { onContinue: () => void }) {
+  return (
+    <div className="fixed inset-0 z-[60] grid place-items-center bg-[#111315] p-6 text-center">
+      <div className="max-w-sm">
+        <MonitorSmartphone size={36} className="mx-auto mb-4 text-[#1ed760]" />
+        <h1 className="mb-2 text-lg font-semibold">SleeveStack works best on a laptop or desktop</h1>
+        <p className="mb-6 text-sm leading-relaxed text-neutral-400">
+          Layering, cropping and precise resizing need a wider screen and a pointer. Open this page on a larger screen, or widen the window.
+        </p>
+        <button className="btn" onClick={onContinue}>
+          Continue anyway
+        </button>
+      </div>
+    </div>
+  );
+}
 
 function Workspace() {
   const { state } = useEditor();
@@ -19,6 +53,9 @@ function Workspace() {
   const [exportOpen, setExportOpen] = useState(false);
   const [dragging, setDragging] = useState(false);
   const { importFiles, busy, errors, clearErrors } = useImageImport();
+  const persistence = useLocalPersistence();
+  const narrow = useNarrowScreen();
+  const [dismissedNarrow, setDismissedNarrow] = useState(false);
   useKeyboardShortcuts();
 
   // Free decoded bitmaps / object URLs no longer reachable from the doc or undo history.
@@ -55,17 +92,29 @@ function Workspace() {
       onDrop={(e) => {
         e.preventDefault();
         setDragging(false);
-        void importFiles(imageFilesFrom(e.dataTransfer));
+        const backup = [...e.dataTransfer.files].find((f) => f.name.toLowerCase().endsWith(BUNDLE_EXT));
+        if (backup) void persistence.importBackup(backup);
+        else void importFiles(imageFilesFrom(e.dataTransfer));
       }}
     >
-      <Toolbar onExport={() => setExportOpen(true)} />
+      <Toolbar
+        onExport={() => setExportOpen(true)}
+        saveStatus={persistence.status}
+        savedAt={persistence.savedAt}
+        onExportBackup={() => void persistence.exportBackup()}
+        onImportBackup={(f) => void persistence.importBackup(f)}
+        onClearLocalData={() => void persistence.clearAll()}
+      />
       <div className="flex min-h-0 flex-1">
         <LeftPanel onImportFiles={(f) => void importFiles(f)} importing={busy} />
         <main className="relative flex min-w-0 flex-1 flex-col bg-[#0d0f11]">
           <CanvasStage stageRef={stageRef} />
         </main>
-        <aside className="panel w-72 shrink-0 overflow-y-auto border-l">
-          <Inspector />
+        <aside className="panel flex w-[344px] shrink-0 flex-col border-l">
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <Inspector />
+          </div>
+          <SpotifyPreviewRail stageRef={stageRef} />
         </aside>
       </div>
 
@@ -91,6 +140,20 @@ function Workspace() {
           </div>
         </div>
       )}
+
+      {persistence.message && (
+        <div className="fixed bottom-4 left-1/2 z-50 w-[min(32rem,90vw)] -translate-x-1/2 rounded-lg border border-white/10 bg-[#1A1D21] p-3 text-xs text-neutral-200 shadow-xl" role="status">
+          <div className="flex items-start gap-2">
+            <Info size={14} className="mt-0.5 shrink-0 text-[#1ed760]" />
+            <p className="flex-1">{persistence.message}</p>
+            <button className="icon-btn h-6 w-6" onClick={persistence.clearMessage} title="Dismiss">
+              <X size={13} />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {narrow && !dismissedNarrow && <MobileNotice onContinue={() => setDismissedNarrow(true)} />}
 
       {exportOpen && <ExportDialog stageRef={stageRef} projectName={state.doc.name} onClose={() => setExportOpen(false)} />}
     </div>

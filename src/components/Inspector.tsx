@@ -1,7 +1,8 @@
-import { Check, Copy, Crop, Crosshair, FlipHorizontal2, FlipVertical2, Link2, Link2Off, Maximize2, Minimize2, X } from 'lucide-react';
+import { AlignCenter, AlignLeft, AlignRight, Bold, Check, Copy, Crop, Crosshair, FlipHorizontal2, FlipVertical2, Italic, Link2, Link2Off, Maximize2, Minimize2, RotateCcw, X } from 'lucide-react';
 import { useEditor } from '../state/editorContext';
 import type { ImagePatch, LayerPatch } from '../state/editorStore';
-import { BLEND_MODES, LOGICAL_SIZE, type BlendMode, type ImageLayer, type Layer } from '../types/project';
+import { BLEND_MODES, DEFAULT_ADJUSTMENTS, LOGICAL_SIZE, type Adjustments, type Background, type BlendMode, type CanvasSettings, type ImageLayer, type Layer, type TextBacking, type TextLayer } from '../types/project';
+import { FONT_OPTIONS, fittedHeight } from '../utils/textLayout';
 import { cropCenter, cropZoom, makeCrop, MAX_CROP_ZOOM, MIN_CROP_ZOOM, zoomCrop } from '../utils/cropMath';
 import { ColorField, NumberField, Section, Toggle } from './ui/fields';
 import { Slider } from './ui/Slider';
@@ -45,12 +46,16 @@ function TransformSection({ layer }: { layer: Layer }) {
         <button className="btn justify-center px-1" title="Center on canvas" onClick={() => dispatch({ type: 'quickLayout', id: layer.id, mode: 'center' })}>
           <Crosshair size={13} /> Center
         </button>
-        <button className="btn justify-center px-1" title="Fit inside the square" onClick={() => dispatch({ type: 'quickLayout', id: layer.id, mode: 'fit' })}>
-          <Minimize2 size={13} /> Fit
-        </button>
-        <button className="btn justify-center px-1" title="Fill the canvas (cover, no stretch)" onClick={() => dispatch({ type: 'quickLayout', id: layer.id, mode: 'fill' })}>
-          <Maximize2 size={13} /> Fill
-        </button>
+        {layer.type === 'image' && (
+          <>
+            <button className="btn justify-center px-1" title="Fit inside the square" onClick={() => dispatch({ type: 'quickLayout', id: layer.id, mode: 'fit' })}>
+              <Minimize2 size={13} /> Fit
+            </button>
+            <button className="btn justify-center px-1" title="Fill the canvas (cover, no stretch)" onClick={() => dispatch({ type: 'quickLayout', id: layer.id, mode: 'fill' })}>
+              <Maximize2 size={13} /> Fill
+            </button>
+          </>
+        )}
         <button className="btn justify-center px-1" title="Duplicate (Ctrl+D)" onClick={() => dispatch({ type: 'duplicateLayer', id: layer.id })}>
           <Copy size={13} /> Copy
         </button>
@@ -157,6 +162,119 @@ function ImageStyleSection({ layer }: { layer: ImageLayer }) {
   );
 }
 
+function AdjustmentsSection({ layer }: { layer: ImageLayer }) {
+  const { live, set, commit } = useLayerDispatch(layer);
+  const a = layer.adjustments;
+  const adj = (patch: Partial<Adjustments>) => live({ adjustments: { ...a, ...patch } });
+  const changed = JSON.stringify(a) !== JSON.stringify(DEFAULT_ADJUSTMENTS);
+  const pct = (v: number) => `${v > 0 ? '+' : ''}${Math.round(v * 100)}`;
+  return (
+    <Section
+      title="Adjust"
+      action={
+        changed && (
+          <button className="icon-btn" title="Reset adjustments" onClick={() => set({ adjustments: { ...DEFAULT_ADJUSTMENTS } })}>
+            <RotateCcw size={13} />
+          </button>
+        )
+      }
+    >
+      <Slider label="Brightness" value={a.brightness} min={-0.5} max={0.5} format={pct} onChange={(brightness) => adj({ brightness })} onCommit={commit} />
+      <Slider label="Contrast" value={a.contrast} min={-50} max={50} step={1} format={(v) => `${v > 0 ? '+' : ''}${Math.round(v)}`} onChange={(contrast) => adj({ contrast })} onCommit={commit} />
+      <Slider label="Saturation" value={a.saturation} min={-1} max={1} format={pct} onChange={(saturation) => adj({ saturation })} onCommit={commit} />
+      <Toggle label="Black & white" checked={a.grayscale} onChange={(grayscale) => set({ adjustments: { ...a, grayscale } })} />
+    </Section>
+  );
+}
+
+function TextSection({ layer }: { layer: TextLayer }) {
+  const { dispatch } = useEditor();
+  // Text metrics changes refit the frame height so the box always hugs the text.
+  const update = (patch: Partial<Omit<TextLayer, 'id' | 'type'>>, commit: boolean) =>
+    dispatch({ type: 'updateLayer', id: layer.id, patch: { ...patch, height: fittedHeight({ ...layer, ...patch }) }, commit });
+  const commit = () => dispatch({ type: 'commit' });
+  const bold = layer.fontStyle.includes('bold');
+  const italic = layer.fontStyle.includes('italic');
+  const style = (b: boolean, i: boolean): TextLayer['fontStyle'] => (b && i ? 'italic bold' : b ? 'bold' : i ? 'italic' : 'normal');
+
+  return (
+    <Section title="Text">
+      <textarea
+        className="field min-h-14 resize-y"
+        value={layer.text}
+        aria-label="Text content"
+        onChange={(e) => update({ text: e.target.value }, false)}
+        onBlur={commit}
+      />
+      <select className="field" aria-label="Font" value={layer.fontFamily} onChange={(e) => update({ fontFamily: e.target.value }, true)}>
+        {FONT_OPTIONS.map((f) => (
+          <option key={f.value} value={f.value}>
+            {f.label}
+          </option>
+        ))}
+      </select>
+      <div className="flex items-center gap-1">
+        <button className="icon-btn" title="Bold" aria-pressed={bold} onClick={() => update({ fontStyle: style(!bold, italic) }, true)}>
+          <Bold size={14} />
+        </button>
+        <button className="icon-btn" title="Italic" aria-pressed={italic} onClick={() => update({ fontStyle: style(bold, !italic) }, true)}>
+          <Italic size={14} />
+        </button>
+        <div className="mx-1 h-4 w-px bg-white/10" />
+        {(
+          [
+            ['left', AlignLeft],
+            ['center', AlignCenter],
+            ['right', AlignRight],
+          ] as const
+        ).map(([align, Icon]) => (
+          <button key={align} className="icon-btn" title={`Align ${align}`} aria-pressed={layer.align === align} onClick={() => update({ align }, true)}>
+            <Icon size={14} />
+          </button>
+        ))}
+        <div className="flex-1" />
+        <ColorField title="Text colour" value={layer.color} onChange={(color) => update({ color }, false)} onCommit={commit} />
+      </div>
+      <Slider
+        label="Size (of canvas height)"
+        value={layer.fontSizePct}
+        min={0.02}
+        max={0.3}
+        step={0.005}
+        format={(v) => `${(v * 100).toFixed(1)}%`}
+        onChange={(fontSizePct) => update({ fontSizePct }, false)}
+        onCommit={commit}
+      />
+      <div className="grid grid-cols-2 gap-1 text-[10px] text-neutral-500">
+        {(
+          [
+            ['Title 12%', 0.12],
+            ['Kicker 5%', 0.05],
+          ] as const
+        ).map(([label, v]) => (
+          <button key={label} className="btn justify-center px-1 py-1 text-[11px]" onClick={() => update({ fontSizePct: v }, true)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      <Slider label="Letter spacing" value={layer.letterSpacing} min={-10} max={60} step={1} format={(v) => `${Math.round(v)}px`} onChange={(letterSpacing) => update({ letterSpacing }, false)} onCommit={commit} />
+      <Slider label="Line height" value={layer.lineHeight} min={0.8} max={2} step={0.05} format={(v) => v.toFixed(2)} onChange={(lineHeight) => update({ lineHeight }, false)} onCommit={commit} />
+      <label className="flex items-center justify-between gap-2 text-xs text-neutral-400">
+        Backing
+        <select className="field w-36" value={layer.backing} onChange={(e) => update({ backing: e.target.value as TextBacking }, true)}>
+          <option value="none">None</option>
+          <option value="dark-pill">Dark pill</option>
+          <option value="light-pill">Light pill</option>
+          <option value="dark-strip">Dark strip</option>
+          <option value="light-strip">Light strip</option>
+        </select>
+      </label>
+      <Toggle label="Soft shadow" checked={layer.shadow} onChange={(shadow) => update({ shadow }, true)} />
+      <p className="text-[11px] text-neutral-500">Double-click the text on the canvas to edit it in place.</p>
+    </Section>
+  );
+}
+
 function CropSection({ layer }: { layer: ImageLayer }) {
   const { state, dispatch } = useEditor();
   const { live } = useLayerDispatch(layer);
@@ -191,18 +309,56 @@ function CropSection({ layer }: { layer: ImageLayer }) {
 function CanvasSection() {
   const { state, dispatch } = useEditor();
   const { canvas } = state.doc;
-  const bgColor = canvas.background.kind === 'solid' ? canvas.background.color : canvas.background.from;
+  const bg = canvas.background;
+  const live = (patch: Partial<CanvasSettings>) => dispatch({ type: 'setCanvas', patch, commit: false });
+  const set = (patch: Partial<CanvasSettings>) => dispatch({ type: 'setCanvas', patch, commit: true });
+  const commit = () => dispatch({ type: 'commit' });
+  const gradient: Extract<Background, { kind: 'gradient' }> = bg.kind === 'gradient' ? bg : { kind: 'gradient', from: bg.color, to: '#1ed760', angle: 135 };
+
   return (
-    <Section title="Canvas">
-      <div className="flex items-center justify-between text-xs text-neutral-400">
-        Background
-        <ColorField
-          title="Background colour"
-          value={bgColor}
-          onChange={(color) => dispatch({ type: 'setCanvas', patch: { background: { kind: 'solid', color } }, commit: false })}
-          onCommit={() => dispatch({ type: 'commit' })}
-        />
+    <Section title="Canvas & mood">
+      <div className="grid grid-cols-2 gap-1">
+        {(['solid', 'gradient'] as const).map((k) => (
+          <button
+            key={k}
+            className={`btn justify-center py-1 text-xs ${bg.kind === k ? '!border-[#1ed760]/60 !text-white' : ''}`}
+            onClick={() => set({ background: k === 'solid' ? { kind: 'solid', color: bg.kind === 'solid' ? bg.color : bg.from } : gradient })}
+          >
+            {k === 'solid' ? 'Solid' : 'Gradient'}
+          </button>
+        ))}
       </div>
+      {bg.kind === 'solid' ? (
+        <div className="flex items-center justify-between text-xs text-neutral-400">
+          Background
+          <ColorField title="Background colour" value={bg.color} onChange={(color) => live({ background: { kind: 'solid', color } })} onCommit={commit} />
+        </div>
+      ) : (
+        <>
+          <div className="flex items-center justify-between text-xs text-neutral-400">
+            Colours
+            <div className="flex gap-1">
+              <ColorField title="Gradient start" value={bg.from} onChange={(from) => live({ background: { ...bg, from } })} onCommit={commit} />
+              <ColorField title="Gradient end" value={bg.to} onChange={(to) => live({ background: { ...bg, to } })} onCommit={commit} />
+            </div>
+          </div>
+          <Slider label="Angle" value={bg.angle} min={0} max={359} step={1} format={(v) => `${Math.round(v)}°`} onChange={(angle) => live({ background: { ...bg, angle } })} onCommit={commit} />
+        </>
+      )}
+      <Toggle label="Film grain" checked={canvas.grain.enabled} onChange={(enabled) => set({ grain: { ...canvas.grain, enabled } })} />
+      {canvas.grain.enabled && (
+        <Slider label="Grain amount" value={canvas.grain.amount} min={0} max={1} format={(v) => `${Math.round(v * 100)}%`} onChange={(amount) => live({ grain: { ...canvas.grain, amount } })} onCommit={commit} />
+      )}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex-1">
+          <Toggle label="Colour wash" hint="Tints every layer toward one hue so mismatched photos feel cohesive." checked={canvas.tint.enabled} onChange={(enabled) => set({ tint: { ...canvas.tint, enabled } })} />
+        </div>
+        {canvas.tint.enabled && <ColorField title="Wash colour" value={canvas.tint.color} onChange={(color) => live({ tint: { ...canvas.tint, color } })} onCommit={commit} />}
+      </div>
+      {canvas.tint.enabled && (
+        <Slider label="Wash strength" value={canvas.tint.amount} min={0} max={0.8} format={(v) => `${Math.round(v * 100)}%`} onChange={(amount) => live({ tint: { ...canvas.tint, amount } })} onCommit={commit} />
+      )}
+      <div className="h-px bg-white/5" />
       <Toggle label="Safe-zone guides" checked={state.view.showSafeZone} onChange={(v) => dispatch({ type: 'setView', patch: { showSafeZone: v } })} />
       <Toggle
         label="Snapping"
@@ -230,7 +386,9 @@ export function Inspector() {
         <>
           <TransformSection layer={layer} />
           <AppearanceSection layer={layer} />
+          {layer.type === 'text' && <TextSection layer={layer} />}
           {layer.type === 'image' && <ImageStyleSection layer={layer} />}
+          {layer.type === 'image' && <AdjustmentsSection layer={layer} />}
         </>
       )}
       <CanvasSection />

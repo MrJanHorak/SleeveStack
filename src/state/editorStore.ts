@@ -11,6 +11,7 @@
  */
 import { LOGICAL_SIZE, type AssetMeta, type CanvasSettings, type ImageLayer, type Layer, type LayerId, type Project, type TextLayer, type ViewSettings } from '../types/project';
 import { cropCenter, cropZoom, isStretched, makeCrop } from '../utils/cropMath';
+import { layoutSlots, placeInSlot, type LayoutId } from '../utils/layouts';
 import { createEmptyProject, newId } from './factories';
 
 export const HISTORY_LIMIT = 100;
@@ -54,7 +55,8 @@ export type EditorAction =
   | { type: 'redo' }
   | { type: 'loadProject'; doc: Project }
   | { type: 'newProject' }
-  | { type: 'setView'; patch: Partial<ViewSettings> };
+  | { type: 'setView'; patch: Partial<ViewSettings> }
+  | { type: 'applyLayout'; layout: LayoutId | null };
 
 export function createInitialState(doc: Project = createEmptyProject()): EditorState {
   return {
@@ -64,7 +66,7 @@ export function createInitialState(doc: Project = createEmptyProject()): EditorS
     pendingBase: null,
     selectedId: null,
     cropId: null,
-    view: { showSafeZone: false, snapping: true, keepRatio: true },
+    view: { layout: null, showSafeZone: false, snapping: true, keepRatio: true },
   };
 }
 
@@ -285,6 +287,19 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
 
     case 'setView':
       return { ...state, view: { ...state.view, ...action.patch } };
+
+    case 'applyLayout': {
+      const s = { ...endCrop(state, true), view: { ...state.view, layout: action.layout } };
+      if (!action.layout) return s;
+      const slots = layoutSlots(action.layout);
+      // Fill slots in panel order (top-most layer first); extra images are left untouched.
+      const images = s.doc.layers.filter((l): l is ImageLayer => l.type === 'image').reverse();
+      const patches = images.slice(0, slots.length).map((l, i) => ({
+        id: l.id,
+        patch: placeInSlot(l, s.doc.assets[l.assetId], slots[i], action.layout as LayoutId),
+      }));
+      return patches.length ? reduceUpdates(s, patches, true) : s;
+    }
   }
 }
 
