@@ -29,8 +29,13 @@ src/state/assetCache.ts   Runtime Map<assetId, {blob, ImageBitmap, thumbUrl}>. N
 src/state/editorContext.ts  React context + useEditor().
 src/utils/imageLoader.ts  File → EXIF-oriented ImageBitmap (long edge ≤ 4096) + thumbnail.
 src/utils/exportCover.ts  Stage → exact N×N canvas → JPG/PNG under 4 MB. Tested.
-src/components/CanvasStage.tsx  Konva stage: background | content | ui-chrome layers.
-src/components/nodes/*    One Konva node per layer type.
+src/utils/cropMath.ts     Pure no-stretch crop math (normalized crop windows). Tested.
+src/utils/snapping.ts     Pure snap-to-canvas/safe-zone/object math. Tested.
+src/components/CanvasStage.tsx  Konva stage (pasteboard): background | content | ui-chrome layers.
+src/components/CropOverlay.tsx  Crop-mode ghost (ui-chrome). Pan = drag, zoom = wheel/slider.
+src/components/LayersPanel.tsx  dnd-kit sortable list + z-order buttons.
+src/components/nodes/*    One memoized Konva node per layer type; id-based stable handlers.
+src/hooks/useKeyboardShortcuts.ts  Global shortcuts (skips inputs and focused sortable rows).
 ```
 
 ## Invariants (do not break)
@@ -43,10 +48,13 @@ src/components/nodes/*    One Konva node per layer type.
 4. **Layer geometry:** `x,y` = frame center; Konva Group uses `offset = size/2`. After a transform,
    scale is baked into `width/height` and node scale reset to 1. Docs never store scale.
 5. **UI chrome never exports.** Anything not part of the cover (Transformer, guides, safe zone,
-   crop handles) must live in the Konva layer named `ui-chrome`. `renderStageToCanvas` hides it,
-   resets stage scale to 1, renders, and restores in `finally`.
+   crop ghost, pasteboard mask) must live in the Konva layer named `ui-chrome`. `renderStageToCanvas`
+   hides it, resets stage scale/position/size, renders the 0..1080 square, and restores in `finally`.
+   The stage is a pasteboard: it fills the viewport and the cover square sits at stage `x/y` (origin).
 6. **History granularity.** Canvas drags/transforms dispatch once on `dragend`/`transformend`
    with `commit: true`. Continuous controls dispatch `commit: false` then `{type:'commit'}` on release.
+   Crop mode is one transient gesture: `exitCrop{apply:true}` commits, `apply:false` reverts.
+   Crops never stretch: `cropMath.makeCrop` keeps crop aspect == frame aspect.
 7. **Asset lifetime.** `assetCache.retainOnly(referencedAssetIds(state))` runs after every state
    change; anything reachable from doc/past/future stays decoded. Register runtime assets and
    dispatch the layer that references them in the same tick.
@@ -54,12 +62,13 @@ src/components/nodes/*    One Konva node per layer type.
    PNG > 4 MB → warn + offer optimized JPG.
 9. Strict TS, no `any` (lint-enforced). Keep UI layout out of `utils/`.
 
-## Shortcuts (Phase 2)
+## Shortcuts
 Ctrl/Cmd+Z undo · Ctrl/Cmd+Shift+Z / Ctrl+Y redo · Delete/Backspace delete · Arrows 1px / Shift 10px ·
-Ctrl/Cmd+D duplicate · `[` / `]` backward / forward. Ignored while typing in inputs.
+Ctrl/Cmd+D duplicate · `[` / `]` backward / forward · Enter / double-click crop · Esc cancel/deselect ·
+Shift while rotating = 15° steps · Alt while dragging = no snapping. Ignored while typing in inputs.
 
 ## Roadmap
 - Phase 1 ✅ scaffold, multi-image import (picker/drop/paste, EXIF), move/resize/rotate, z-order, export + 4 MB guard.
-- Phase 2: dnd-kit layer reorder, crop mode, keyboard shortcuts, snapping + guides, full inspector.
+- Phase 2 ✅ dnd-kit layer reorder + rename, crop mode, shortcuts, snapping + guides, full inspector, pasteboard.
 - Phase 3: text layers + textarea editing, layout starters, filters/grain/tint, Spotify preview rail,
   IndexedDB autosave + Clear Local Data, `.sleeve` zip import/export (fflate), mobile notice.

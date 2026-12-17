@@ -1,0 +1,13 @@
+/**
+ * Two tiny dnd-kit modifiers (the same behaviour as @dnd-kit/modifiers, without the extra dependency).
+ */
+import type { Modifier } from '@dnd-kit/core';
+
+export const restrictToVertical: Modifier = ({ transform }) => ({ ...transform, x: 0 });
+
+export const restrictToParentElement: Modifier = ({ transform, draggingNodeRect, containerNodeRect }) => {
+  if (!draggingNodeRect || !containerNodeRect) return transform;
+  const minY = containerNodeRect.top - draggingNodeRect.top;
+  const maxY = containerNodeRect.bottom - draggingNodeRect.bottom;
+  return { ...transform, y: Math.min(maxY, Math.max(minY, transform.y)) };
+};

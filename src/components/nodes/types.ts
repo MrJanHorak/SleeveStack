@@ -1,10 +1,16 @@
 import type Konva from 'konva';
+import type { LayerId } from '../../types/project';
 
-export type KonvaHandler<E extends Event = Event> = (e: Konva.KonvaEventObject<E>) => void;
+type Evt<E extends Event = Event> = Konva.KonvaEventObject<E>;
 
-export interface LayerNodeHandlers {
-  onSelect: KonvaHandler;
-  onDragEnd: KonvaHandler<DragEvent>;
-  onTransformEnd: KonvaHandler;
-  onDblClick?: KonvaHandler;
+/**
+ * Id-based handlers created once per stage, so memoized nodes only re-render when their own
+ * layer object changes (keeps dragging smooth with many layers).
+ */
+export interface NodeHandlers {
+  onSelect: (id: LayerId, e: Evt) => void;
+  onDragMove: (id: LayerId, e: Evt<DragEvent>) => void;
+  onDragEnd: (id: LayerId, e: Evt<DragEvent>) => void;
+  onTransformEnd: (id: LayerId, e: Evt) => void;
+  onDblClick: (id: LayerId, e: Evt) => void;
 }

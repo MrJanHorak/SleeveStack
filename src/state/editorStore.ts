@@ -9,12 +9,14 @@
  * `commit` action pushes exactly one history entry for the whole gesture.
  * Canvas drags/transforms dispatch only on dragend/transformend with `commit: true`.
  */
-import type { AssetMeta, CanvasSettings, ImageLayer, Layer, LayerId, Project, TextLayer, ViewSettings } from '../types/project';
+import { LOGICAL_SIZE, type AssetMeta, type CanvasSettings, type ImageLayer, type Layer, type LayerId, type Project, type TextLayer, type ViewSettings } from '../types/project';
+import { cropCenter, cropZoom, isStretched, makeCrop } from '../utils/cropMath';
 import { createEmptyProject, newId } from './factories';
 
 export const HISTORY_LIMIT = 100;
 
 export type ZOrderOp = 'front' | 'back' | 'forward' | 'backward';
+export type QuickLayout = 'center' | 'fit' | 'fill';
 
 export type ImagePatch = Partial<Omit<ImageLayer, 'id' | 'type'>>;
 export type TextPatch = Partial<Omit<TextLayer, 'id' | 'type'>>;
@@ -27,6 +29,8 @@ export interface EditorState {
   /** Doc as it was before an uncommitted (transient) interaction began. */
   pendingBase: Project | null;
   selectedId: LayerId | null;
+  /** Image layer currently in crop mode (its crop edits form one transient gesture). */
+  cropId: LayerId | null;
   view: ViewSettings;
 }
 
@@ -36,6 +40,10 @@ export type EditorAction =
   | { type: 'updateLayers'; patches: { id: LayerId; patch: LayerPatch }[]; commit: boolean }
   | { type: 'setCanvas'; patch: Partial<CanvasSettings>; commit: boolean }
   | { type: 'commit' }
+  | { type: 'revert' }
+  | { type: 'enterCrop'; id: LayerId }
+  | { type: 'exitCrop'; apply: boolean }
+  | { type: 'quickLayout'; id: LayerId; mode: QuickLayout }
   | { type: 'renameProject'; name: string }
   | { type: 'moveLayer'; fromIndex: number; toIndex: number }
   | { type: 'zOrder'; id: LayerId; op: ZOrderOp }
@@ -55,6 +63,7 @@ export function createInitialState(doc: Project = createEmptyProject()): EditorS
     future: [],
     pendingBase: null,
     selectedId: null,
+    cropId: null,
     view: { showSafeZone: false, snapping: true, keepRatio: true },
   };
 }
@@ -123,9 +132,35 @@ function zOrderTarget(op: ZOrderOp, index: number, count: number): number {
 }
 
 function keepSelection(state: EditorState): EditorState {
-  const { selectedId, doc } = state;
-  if (selectedId && !doc.layers.some((l) => l.id === selectedId)) return { ...state, selectedId: null };
-  return state;
+  const { selectedId, cropId, doc } = state;
+  let s = state;
+  if (selectedId && !doc.layers.some((l) => l.id === selectedId)) s = { ...s, selectedId: null };
+  if (cropId && !doc.layers.some((l) => l.id === cropId)) s = { ...s, cropId: null };
+  return s;
+}
+
+/** Leave crop mode, keeping (apply) or discarding the crop gesture. */
+function endCrop(state: EditorState, apply: boolean): EditorState {
+  if (!state.cropId) return state;
+  const s = { ...state, cropId: null };
+  if (!state.pendingBase) return s;
+  return apply ? commitDoc(s, s.doc) : { ...s, doc: state.pendingBase, pendingBase: null };
+}
+
+function quickLayout(doc: Project, layer: Layer, mode: QuickLayout): Partial<ImageLayer> {
+  const c = LOGICAL_SIZE / 2;
+  if (mode === 'center') return { x: c, y: c };
+  if (mode === 'fit') {
+    const s = LOGICAL_SIZE / Math.max(layer.width, layer.height);
+    return { x: c, y: c, rotation: 0, width: layer.width * s, height: layer.height * s };
+  }
+  // fill (cover): frame = whole canvas; image layers re-crop so nothing stretches.
+  const patch: Partial<ImageLayer> = { x: c, y: c, rotation: 0, width: LOGICAL_SIZE, height: LOGICAL_SIZE };
+  if (layer.type === 'image') {
+    const meta = doc.assets[layer.assetId];
+    if (meta) patch.crop = makeCrop(meta.width, meta.height, LOGICAL_SIZE, LOGICAL_SIZE, 1, cropCenter(layer.crop));
+  }
+  return patch;
 }
 
 export function editorReducer(state: EditorState, action: EditorAction): EditorState {
@@ -194,18 +229,49 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       return { ...commitDoc(state, withLayers(state.doc, next)), selectedId: copy.id };
     }
 
-    case 'select':
-      return state.selectedId === action.id ? state : { ...state, selectedId: action.id };
+    case 'select': {
+      if (state.selectedId === action.id) return state;
+      const s = state.cropId && state.cropId !== action.id ? endCrop(state, true) : state;
+      return { ...s, selectedId: action.id };
+    }
+
+    case 'revert':
+      return state.pendingBase ? { ...state, doc: state.pendingBase, pendingBase: null } : state;
+
+    case 'enterCrop': {
+      const layer = state.doc.layers.find((l) => l.id === action.id);
+      if (!layer || layer.type !== 'image' || layer.locked) return state;
+      let s: EditorState = { ...endCrop(state, true), cropId: layer.id, selectedId: layer.id };
+      // A freely-distorted frame gets a no-stretch crop when cropping starts (part of the same gesture).
+      const meta = s.doc.assets[layer.assetId];
+      if (meta && isStretched(layer.crop, meta.width, meta.height, layer.width, layer.height)) {
+        const zoom = Math.max(1, cropZoom(layer.crop, meta.width, meta.height, layer.width, layer.height));
+        const crop = makeCrop(meta.width, meta.height, layer.width, layer.height, zoom, cropCenter(layer.crop));
+        s = reduceUpdates(s, [{ id: layer.id, patch: { crop } }], false);
+      }
+      return s;
+    }
+
+    case 'exitCrop':
+      return endCrop(state, action.apply);
+
+    case 'quickLayout': {
+      const layer = state.doc.layers.find((l) => l.id === action.id);
+      if (!layer) return state;
+      return reduceUpdates(endCrop(state, true), [{ id: layer.id, patch: quickLayout(state.doc, layer, action.mode) }], true);
+    }
 
     case 'undo': {
-      const s = state.pendingBase ? commitDoc(state, state.doc) : state;
+      const s0 = state.cropId ? endCrop(state, true) : state;
+      const s = s0.pendingBase ? commitDoc(s0, s0.doc) : s0;
       const prev = s.past[s.past.length - 1];
       if (!prev) return s;
       return keepSelection({ ...s, doc: prev, past: s.past.slice(0, -1), future: [s.doc, ...s.future] });
     }
 
     case 'redo': {
-      const s = state.pendingBase ? commitDoc(state, state.doc) : state;
+      const s0 = state.cropId ? endCrop(state, true) : state;
+      const s = s0.pendingBase ? commitDoc(s0, s0.doc) : s0;
       const [next, ...rest] = s.future;
       if (!next) return s;
       return keepSelection({ ...s, doc: next, past: [...s.past, s.doc].slice(-HISTORY_LIMIT), future: rest });

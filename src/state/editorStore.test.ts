@@ -53,6 +53,44 @@ describe('editorReducer history', () => {
   });
 });
 
+describe('crop mode and quick layouts', () => {
+  it('normalizes a stretched crop on enter, and cancel restores the original', () => {
+    let s = withTwoLayers(); // 2000×1000 assets, frames keep that ratio
+    const id = s.doc.layers[0].id;
+    s = editorReducer(s, { type: 'updateLayer', id, patch: { width: 300, height: 300 }, commit: true }); // distorted
+    const before = s.doc.layers[0];
+    s = editorReducer(s, { type: 'enterCrop', id });
+    expect(s.cropId).toBe(id);
+    const cropped = s.doc.layers[0];
+    expect(cropped.type === 'image' && cropped.crop.width).toBeCloseTo(0.5);
+    s = editorReducer(s, { type: 'exitCrop', apply: false });
+    expect(s.cropId).toBeNull();
+    expect(s.doc.layers[0]).toEqual(before);
+  });
+
+  it('applying a crop gesture is one undo step', () => {
+    let s = withTwoLayers();
+    const id = s.doc.layers[0].id;
+    const past = s.past.length;
+    s = editorReducer(s, { type: 'enterCrop', id });
+    for (const x of [0.1, 0.2]) s = editorReducer(s, { type: 'updateLayer', id, patch: { crop: { x, y: 0, width: 0.5, height: 1 } }, commit: false });
+    s = editorReducer(s, { type: 'exitCrop', apply: true });
+    expect(s.past).toHaveLength(past + 1);
+    s = editorReducer(s, { type: 'undo' });
+    const l = s.doc.layers[0];
+    expect(l.type === 'image' && l.crop.x).toBe(0);
+  });
+
+  it('fill canvas makes a full-bleed, unstretched frame', () => {
+    let s = withTwoLayers();
+    const id = s.doc.layers[0].id;
+    s = editorReducer(s, { type: 'quickLayout', id, mode: 'fill' });
+    const l = s.doc.layers[0];
+    expect(l).toMatchObject({ x: 540, y: 540, width: 1080, height: 1080, rotation: 0 });
+    expect(l.type === 'image' && l.crop).toEqual({ x: 0.25, y: 0, width: 0.5, height: 1 });
+  });
+});
+
 describe('editorReducer layer ops', () => {
   it('z-order ops move layers within bounds', () => {
     let s = withTwoLayers();

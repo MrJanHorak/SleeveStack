@@ -5,19 +5,24 @@
  * Konva layers (bottom → top):
  *   background  – solid / gradient fill
  *   content     – user layers (bottom-most first)
- *   ui-chrome   – Transformer, guides, safe zone. Hidden by the export pipeline.
+ *   ui-chrome   – Transformer, snap guides, safe zone, crop ghost. Hidden by the export pipeline.
  */
 import type Konva from 'konva';
 import { Maximize, Minus, Plus } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { Layer as KLayer, Rect, Stage, Transformer } from 'react-konva';
 import { useEditor } from '../state/editorContext';
-import { LOGICAL_SIZE, type Background, type Layer } from '../types/project';
+import type { EditorState } from '../state/editorStore';
+import { LOGICAL_SIZE, type Background } from '../types/project';
+import { SAFE_ZONE_INSET, boxTargets, canvasTargets, computeSnap, mergeTargets, type Box, type Guide } from '../utils/snapping';
+import { CROP_GHOST_NAME, CropOverlay } from './CropOverlay';
 import { ImageNode } from './nodes/ImageNode';
-import type { LayerNodeHandlers } from './nodes/types';
+import type { NodeHandlers } from './nodes/types';
+import { SnapGuides } from './SnapGuides';
 
 export const UI_CHROME_NAME = 'ui-chrome';
 const MIN_LOGICAL_SIZE = 24;
+const SNAP_SCREEN_PX = 6;
 const ROTATION_SNAPS = Array.from({ length: 24 }, (_, i) => i * 15);
 const CORNER_ANCHORS = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
 const ALL_ANCHORS = [...CORNER_ANCHORS, 'top-center', 'middle-left', 'middle-right', 'bottom-center'];
@@ -65,31 +70,71 @@ function useShiftKey(): boolean {
   return down;
 }
 
+/** Axis-aligned bounds of a node in logical coordinates (ignores shadows). */
+function logicalRect(node: Konva.Node, stage: Konva.Stage): Box {
+  const r = node.getClientRect({ skipShadow: true });
+  const s = stage.scaleX();
+  return { x: (r.x - stage.x()) / s, y: (r.y - stage.y()) / s, width: r.width / s, height: r.height / s };
+}
+
+/** Dims everything outside the cover square (pasteboard). Lives in ui-chrome, so never exported. */
+function PasteboardMask({ scale }: { scale: number }) {
+  const big = 20000;
+  const S = LOGICAL_SIZE;
+  const fill = 'rgba(13,15,17,0.82)';
+  return (
+    <>
+      <Rect x={-big} y={-big} width={2 * big + S} height={big} fill={fill} listening={false} />
+      <Rect x={-big} y={S} width={2 * big + S} height={big} fill={fill} listening={false} />
+      <Rect x={-big} y={0} width={big} height={S} fill={fill} listening={false} />
+      <Rect x={S} y={0} width={big} height={S} fill={fill} listening={false} />
+      <Rect width={S} height={S} stroke="rgba(255,255,255,0.12)" strokeWidth={1 / scale} listening={false} />
+    </>
+  );
+}
+
 export function CanvasStage({ stageRef }: { stageRef: RefObject<Konva.Stage | null> }) {
   const { state, dispatch } = useEditor();
-  const { doc, selectedId, view } = state;
+  const { doc, selectedId, cropId, view } = state;
   const containerRef = useRef<HTMLDivElement>(null);
   const transformerRef = useRef<Konva.Transformer>(null);
-  const [fitSize, setFitSize] = useState(540);
+  const [viewport, setViewport] = useState({ width: 640, height: 640 });
   const [zoom, setZoom] = useState<number | null>(null); // null = fit
   const shift = useShiftKey();
+
+  // Latest state for the stable, id-based node handlers below.
+  const stateRef = useRef<EditorState>(state);
+  useLayoutEffect(() => {
+    stateRef.current = state;
+  }, [state]);
+  const setGuidesRef = useRef<(g: Guide[]) => void>(() => {});
+  const registerGuides = useCallback((set: (g: Guide[]) => void) => {
+    setGuidesRef.current = set;
+  }, []);
 
   useLayoutEffect(() => {
     const el = containerRef.current;
     if (!el) return;
     const ro = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect;
-      setFitSize(Math.max(160, Math.floor(Math.min(width, height) - VIEW_PADDING)));
+      setViewport({ width: Math.floor(width), height: Math.floor(height) });
     });
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
 
+  const fitSize = Math.max(160, Math.min(viewport.width, viewport.height) - 2 * VIEW_PADDING);
   const displaySize = zoom === null ? fitSize : Math.round(LOGICAL_SIZE * zoom);
   const scale = displaySize / LOGICAL_SIZE;
+  // The stage fills the viewport (pasteboard); the cover square sits centered inside it.
+  const stageW = Math.max(viewport.width, displaySize + 2 * VIEW_PADDING);
+  const stageH = Math.max(viewport.height, displaySize + 2 * VIEW_PADDING);
+  const originX = Math.round((stageW - displaySize) / 2);
+  const originY = Math.round((stageH - displaySize) / 2);
 
   const selected = doc.layers.find((l) => l.id === selectedId) ?? null;
-  const attachable = selected && selected.visible && !selected.locked ? selected.id : null;
+  const attachable = !cropId && selected && selected.visible && !selected.locked ? selected.id : null;
+  const cropLayer = doc.layers.find((l) => l.id === cropId);
 
   // Attach the Transformer to the selected node (looked up by id on the stage).
   useEffect(() => {
@@ -101,30 +146,59 @@ export function CanvasStage({ stageRef }: { stageRef: RefObject<Konva.Stage | nu
     tr.getLayer()?.batchDraw();
   }, [attachable, doc.layers, stageRef]);
 
-  const handlersFor = (layer: Layer): LayerNodeHandlers => ({
-    onSelect: () => dispatch({ type: 'select', id: layer.id }),
-    onDragEnd: (e) => {
-      const n = e.target;
-      dispatch({ type: 'updateLayer', id: layer.id, patch: { x: n.x(), y: n.y() }, commit: true });
-    },
-    onTransformEnd: (e) => {
-      const n = e.target;
-      const width = Math.max(MIN_LOGICAL_SIZE, layer.width * Math.abs(n.scaleX()));
-      const height = Math.max(MIN_LOGICAL_SIZE, layer.height * Math.abs(n.scaleY()));
-      // Bake scale into width/height so the document never stores scale.
-      n.scale({ x: 1, y: 1 });
-      n.offset({ x: width / 2, y: height / 2 });
-      dispatch({
-        type: 'updateLayer',
-        id: layer.id,
-        patch: { x: n.x(), y: n.y(), width, height, rotation: ((n.rotation() % 360) + 360) % 360 },
-        commit: true,
-      });
-    },
-  });
+  const handlers = useMemo<NodeHandlers>(() => {
+    const find = (id: string) => stateRef.current.doc.layers.find((l) => l.id === id);
+    return {
+      onSelect: (id) => dispatch({ type: 'select', id }),
+      onDblClick: (id) => {
+        if (find(id)?.type === 'image') dispatch({ type: 'enterCrop', id });
+      },
+      onDragMove: (id, e) => {
+        const { view: v, doc: d } = stateRef.current;
+        const node = e.target;
+        const stage = node.getStage();
+        if (!v.snapping || !stage || e.evt.altKey) {
+          setGuidesRef.current([]);
+          return;
+        }
+        const others = d.layers
+          .filter((l) => l.id !== id && l.visible)
+          .flatMap((l) => {
+            const n = stage.findOne(`#${l.id}`);
+            return n ? [logicalRect(n, stage)] : [];
+          });
+        const targets = mergeTargets(canvasTargets(LOGICAL_SIZE, v.showSafeZone), boxTargets(others));
+        const snap = computeSnap(logicalRect(node, stage), targets, SNAP_SCREEN_PX / stage.scaleX());
+        if (snap.dx || snap.dy) node.position({ x: node.x() + snap.dx, y: node.y() + snap.dy });
+        setGuidesRef.current(snap.guides);
+      },
+      onDragEnd: (id, e) => {
+        setGuidesRef.current([]);
+        const n = e.target;
+        dispatch({ type: 'updateLayer', id, patch: { x: n.x(), y: n.y() }, commit: true });
+      },
+      onTransformEnd: (id, e) => {
+        const layer = find(id);
+        if (!layer) return;
+        const n = e.target;
+        const width = Math.max(MIN_LOGICAL_SIZE, layer.width * Math.abs(n.scaleX()));
+        const height = Math.max(MIN_LOGICAL_SIZE, layer.height * Math.abs(n.scaleY()));
+        // Bake scale into width/height so the document never stores scale.
+        n.scale({ x: 1, y: 1 });
+        n.offset({ x: width / 2, y: height / 2 });
+        dispatch({
+          type: 'updateLayer',
+          id,
+          patch: { x: n.x(), y: n.y(), width, height, rotation: ((n.rotation() % 360) + 360) % 360 },
+          commit: true,
+        });
+      },
+    };
+  }, [dispatch]);
 
   const onStagePointerDown = (e: Konva.KonvaEventObject<MouseEvent | TouchEvent>) => {
     const t = e.target;
+    if (stateRef.current.cropId && !t.hasName(CROP_GHOST_NAME)) dispatch({ type: 'exitCrop', apply: true });
     if (t === t.getStage() || t.hasName('background')) dispatch({ type: 'select', id: null });
   };
 
@@ -133,38 +207,43 @@ export function CanvasStage({ stageRef }: { stageRef: RefObject<Konva.Stage | nu
   return (
     <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
       <div ref={containerRef} className="relative min-h-0 flex-1 overflow-auto">
-        <div className="flex min-h-full min-w-full items-center justify-center p-6" style={{ width: 'max-content', height: 'max-content' }}>
-          <div className="shadow-[0_20px_60px_rgba(0,0,0,0.55)] ring-1 ring-white/10" style={{ width: displaySize, height: displaySize }}>
+        <div className="absolute top-0 left-0">
+          <div>
             <Stage
               ref={stageRef}
-              width={displaySize}
-              height={displaySize}
+              width={stageW}
+              height={stageH}
+              x={originX}
+              y={originY}
               scaleX={scale}
               scaleY={scale}
               onMouseDown={onStagePointerDown}
               onTouchStart={onStagePointerDown}
             >
-              <KLayer listening>
+              <KLayer>
                 <BackgroundRect bg={doc.canvas.background} />
               </KLayer>
               <KLayer>
                 {doc.layers.map((layer) =>
-                  layer.type === 'image' ? <ImageNode key={layer.id} layer={layer} {...handlersFor(layer)} /> : null,
+                  layer.type === 'image' ? <ImageNode key={layer.id} layer={layer} handlers={handlers} cropping={layer.id === cropId} /> : null,
                 )}
               </KLayer>
               <KLayer name={UI_CHROME_NAME}>
+                <PasteboardMask scale={scale} />
                 {view.showSafeZone && (
                   <Rect
-                    x={LOGICAL_SIZE * 0.09}
-                    y={LOGICAL_SIZE * 0.09}
-                    width={LOGICAL_SIZE * 0.82}
-                    height={LOGICAL_SIZE * 0.82}
+                    x={LOGICAL_SIZE * SAFE_ZONE_INSET}
+                    y={LOGICAL_SIZE * SAFE_ZONE_INSET}
+                    width={LOGICAL_SIZE * (1 - 2 * SAFE_ZONE_INSET)}
+                    height={LOGICAL_SIZE * (1 - 2 * SAFE_ZONE_INSET)}
                     stroke="rgba(255,255,255,0.45)"
                     strokeWidth={1 / scale}
                     dash={[6 / scale, 6 / scale]}
                     listening={false}
                   />
                 )}
+                <SnapGuides register={registerGuides} scale={scale} />
+                {cropLayer?.type === 'image' && <CropOverlay layer={cropLayer} scale={scale} dispatch={dispatch} />}
                 <Transformer
                   ref={transformerRef}
                   keepRatio={view.keepRatio}
@@ -188,7 +267,12 @@ export function CanvasStage({ stageRef }: { stageRef: RefObject<Konva.Stage | nu
           </div>
         </div>
       </div>
-      <div className="pointer-events-auto absolute bottom-3 right-3 flex items-center gap-1 rounded-lg border border-white/10 bg-[#1A1D21]/95 p-1 text-xs text-neutral-300 shadow-lg">
+      {cropLayer && (
+        <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 rounded-full bg-[#1A1D21]/95 px-3 py-1.5 text-xs text-neutral-300 shadow-lg ring-1 ring-white/10">
+          Crop: drag to pan · scroll to zoom · <kbd className="text-white">Enter</kbd> done · <kbd className="text-white">Esc</kbd> cancel
+        </div>
+      )}
+      <div className="pointer-events-auto absolute right-3 bottom-3 flex items-center gap-1 rounded-lg border border-white/10 bg-[#1A1D21]/95 p-1 text-xs text-neutral-300 shadow-lg">
         <button className="icon-btn" title="Zoom out" onClick={() => zoomBy(1 / 1.2)}>
           <Minus size={14} />
         </button>

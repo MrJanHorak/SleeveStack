@@ -7,14 +7,11 @@ import { Inspector } from './components/Inspector';
 import { LeftPanel } from './components/LeftPanel';
 import { Toolbar } from './components/Toolbar';
 import { useImageImport } from './hooks/useImageImport';
+import { isTypingTarget, useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { assetCache } from './state/assetCache';
 import { EditorContext, useEditor } from './state/editorContext';
 import { createInitialState, editorReducer, referencedAssetIds } from './state/editorStore';
 import { imageFilesFrom } from './utils/imageLoader';
-
-function isTypingTarget(t: EventTarget | null): boolean {
-  return t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName));
-}
 
 function Workspace() {
   const { state } = useEditor();
@@ -22,6 +19,7 @@ function Workspace() {
   const [exportOpen, setExportOpen] = useState(false);
   const [dragging, setDragging] = useState(false);
   const { importFiles, busy, errors, clearErrors } = useImageImport();
+  useKeyboardShortcuts();
 
   // Free decoded bitmaps / object URLs no longer reachable from the doc or undo history.
   useEffect(() => {
