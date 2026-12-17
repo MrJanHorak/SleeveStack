@@ -32,6 +32,7 @@ src/utils/exportCover.ts  Stage → exact N×N canvas → JPG/PNG under 4 MB. Te
 src/utils/cropMath.ts     Pure no-stretch crop math (normalized crop windows). Tested.
 src/utils/snapping.ts     Pure snap-to-canvas/safe-zone/object math. Tested.
 src/utils/layouts.ts      Layout starter slots + placeInSlot (no-stretch). Tested.
+src/utils/drawing.ts      Pure stroke math: point thinning, stroke eraser, canvas→viewBox mapping. Tested.
 src/utils/textLayout.ts   Text measuring (off-stage Konva.Text); font size = % of canvas height.
 src/utils/storage.ts      IndexedDB: `sleevestack-project/kv` manifest + `sleevestack-assets/blobs`.
 src/utils/projectBundle.ts  `.sleeve` = zip { project.json, assets/<id> } via fflate. Tested.
@@ -40,6 +41,7 @@ src/hooks/useLocalPersistence.ts  Restore → debounced autosave, backup import/
 src/components/CanvasStage.tsx  Konva stage (pasteboard): `artwork` layer | `ui-chrome` layer.
 src/components/SpotifyPreviewRail.tsx  48/120/300 previews from `artwork.toCanvas` (debounced).
 src/components/TextEditorOverlay.tsx   <textarea> positioned over a text layer for in-place editing.
+src/components/DrawOverlay.tsx  Draw mode (ui-chrome): pointer catcher, live stroke, brush cursor.
 src/components/CropOverlay.tsx  Crop-mode ghost (ui-chrome). Pan = drag, zoom = wheel/slider.
 src/components/LayersPanel.tsx  dnd-kit sortable list + z-order buttons.
 src/components/nodes/*    One memoized Konva node per layer type; id-based stable handlers.
@@ -75,15 +77,20 @@ src/hooks/useKeyboardShortcuts.ts  Global shortcuts (skips inputs and focused so
     any pixelRatio are adjusted at full resolution. Safari < 18 ignores them (renders unadjusted).
 12. **Persistence never saves before restore finishes** (StrictMode-safe), and every stored or imported
     project goes through `parseProject`. An empty doc clears storage instead of saving.
+13. **Drawings are vectors.** `DrawingLayer.strokes` hold flat points in the layer's `viewBox`; the
+    frame scales them (inner group scale only). Draw mode (`drawId`) is one gesture per stroke; a new
+    drawing with no strokes is discarded on exit/undo, leaving no history. Only strokes hit-test.
 
 ## Shortcuts
 Ctrl/Cmd+Z undo · Ctrl/Cmd+Shift+Z / Ctrl+Y redo · Delete/Backspace delete · Arrows 1px / Shift 10px ·
 Ctrl/Cmd+D duplicate · `[` / `]` backward / forward · Enter / double-click crop · Esc cancel/deselect ·
-Shift while rotating = 15° steps · Alt while dragging = no snapping. Ignored while typing in inputs.
+Shift while rotating = 15° steps · Alt while dragging = no snapping · B draw (in draw mode: B/M/E tool,
+`[` `]` brush size, Esc done). Ignored while typing in inputs.
 
 ## Roadmap
 - Phase 1 ✅ scaffold, multi-image import (picker/drop/paste, EXIF), move/resize/rotate, z-order, export + 4 MB guard.
 - Phase 2 ✅ dnd-kit layer reorder + rename, crop mode, shortcuts, snapping + guides, full inspector, pasteboard.
 - Phase 3 ✅ text layers + textarea editing, layout starters, filters/grain/tint/gradient, preview rail,
   IndexedDB autosave + Clear Local Data, `.sleeve` import/export, mobile notice.
-- Phase 4 (proposed): vector drawing layers (own transparent layer, strokes as JSON).
+- Phase 4 ✅ vector drawing layers (pen/marker/stroke eraser, mouse/pen/touch), README + screenshots.
+- Next: phone layout (canvas-first, bottom sheets, pinch zoom); snapping during resize.

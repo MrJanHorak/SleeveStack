@@ -1,11 +1,12 @@
-import { AlignCenter, AlignLeft, AlignRight, Bold, Check, Copy, Crop, Crosshair, FlipHorizontal2, FlipVertical2, Italic, Link2, Link2Off, Maximize2, Minimize2, RotateCcw, X } from 'lucide-react';
+import { AlignCenter, AlignLeft, AlignRight, Bold, Check, Copy, Crop, Crosshair, Eraser, Highlighter, PenLine, Trash2, FlipHorizontal2, FlipVertical2, Italic, Link2, Link2Off, Maximize2, Minimize2, RotateCcw, X } from 'lucide-react';
 import { useEditor } from '../state/editorContext';
 import type { ImagePatch, LayerPatch } from '../state/editorStore';
-import { BLEND_MODES, DEFAULT_ADJUSTMENTS, LOGICAL_SIZE, type Adjustments, type Background, type BlendMode, type CanvasSettings, type ImageLayer, type Layer, type TextBacking, type TextLayer } from '../types/project';
+import { BLEND_MODES, DEFAULT_ADJUSTMENTS, LOGICAL_SIZE, type Adjustments, type Background, type BlendMode, type BrushSettings, type CanvasSettings, type DrawTool, type DrawingLayer, type ImageLayer, type Layer, type TextBacking, type TextLayer } from '../types/project';
 import { FONT_OPTIONS, fittedHeight } from '../utils/textLayout';
 import { cropCenter, cropZoom, makeCrop, MAX_CROP_ZOOM, MIN_CROP_ZOOM, zoomCrop } from '../utils/cropMath';
 import { ColorField, NumberField, Section, Toggle } from './ui/fields';
 import { Slider } from './ui/Slider';
+import { MAX_BRUSH, MIN_BRUSH } from '../utils/drawing';
 
 function useLayerDispatch(layer: Layer) {
   const { dispatch } = useEditor();
@@ -373,6 +374,83 @@ function CanvasSection() {
   );
 }
 
+const SWATCHES = ['#ffffff', '#111111', '#1ed760', '#ff6a3d', '#ffd23f', '#4cc9f0', '#c77dff'];
+const TOOLS: { tool: DrawTool; label: string; icon: typeof PenLine }[] = [
+  { tool: 'pen', label: 'Pen (B)', icon: PenLine },
+  { tool: 'marker', label: 'Marker (M)', icon: Highlighter },
+  { tool: 'eraser', label: 'Eraser (E) — removes whole strokes', icon: Eraser },
+];
+
+function DrawSection({ layer }: { layer: DrawingLayer }) {
+  const { state, dispatch } = useEditor();
+  const brush = state.view.brush;
+  const drawing = state.drawId === layer.id;
+  const setBrush = (patch: Partial<BrushSettings>) => dispatch({ type: 'setBrush', patch });
+  const pickTool = (tool: DrawTool) => {
+    // Markers default to translucent ink; switching back restores solid ink.
+    const opacity = tool === 'marker' && brush.opacity === 1 ? 0.5 : tool === 'pen' && brush.opacity === 0.5 ? 1 : brush.opacity;
+    setBrush({ tool, opacity });
+  };
+  return (
+    <Section title="Drawing">
+      {drawing ? (
+        <button className="btn btn-primary w-full justify-center" onClick={() => dispatch({ type: 'exitDraw' })}>
+          <Check size={14} /> Done drawing
+        </button>
+      ) : (
+        <button className="btn w-full justify-center" disabled={layer.locked} onClick={() => dispatch({ type: 'enterDraw', id: layer.id })}>
+          <PenLine size={14} /> Draw on this layer
+        </button>
+      )}
+      <div className="grid grid-cols-3 gap-1" role="radiogroup" aria-label="Brush tool">
+        {TOOLS.map(({ tool, label, icon: Icon }) => (
+          <button
+            key={tool}
+            role="radio"
+            aria-checked={brush.tool === tool}
+            title={label}
+            className={`btn justify-center py-1.5 ${brush.tool === tool ? 'ring-1 ring-[#1ed760] text-white' : ''}`}
+            onClick={() => pickTool(tool)}
+          >
+            <Icon size={14} /> {label.split(' ')[0]}
+          </button>
+        ))}
+      </div>
+      {brush.tool !== 'eraser' && (
+        <div className="flex items-center gap-1.5">
+          <ColorField title="Brush colour" value={brush.color} onChange={(color) => setBrush({ color })} onCommit={() => {}} />
+          {SWATCHES.map((c) => (
+            <button
+              key={c}
+              title={c}
+              aria-label={`Brush colour ${c}`}
+              className={`h-5 w-5 rounded-full ring-1 ${brush.color.toLowerCase() === c ? 'ring-2 ring-[#1ed760]' : 'ring-white/20'}`}
+              style={{ background: c }}
+              onClick={() => setBrush({ color: c })}
+            />
+          ))}
+        </div>
+      )}
+      <Slider label="Size" value={brush.size} min={MIN_BRUSH} max={MAX_BRUSH} step={1} format={(v) => `${Math.round(v)}px`} onChange={(size) => setBrush({ size })} onCommit={() => {}} />
+      {brush.tool !== 'eraser' && (
+        <Slider label="Ink opacity" value={brush.opacity} min={0.05} max={1} format={(v) => `${Math.round(v * 100)}%`} onChange={(opacity) => setBrush({ opacity })} onCommit={() => {}} />
+      )}
+      <div className="flex items-center justify-between text-[11px] text-neutral-500">
+        <span>
+          {layer.strokes.length} stroke{layer.strokes.length === 1 ? '' : 's'} · [ ] size
+        </span>
+        <button
+          className="btn px-2 py-1 text-[11px]"
+          disabled={!layer.strokes.length || layer.locked}
+          onClick={() => dispatch({ type: 'updateLayer', id: layer.id, patch: { strokes: [] }, commit: true })}
+        >
+          <Trash2 size={12} /> Clear
+        </button>
+      </div>
+    </Section>
+  );
+}
+
 export function Inspector() {
   const { state } = useEditor();
   const layer = state.doc.layers.find((l) => l.id === state.selectedId);
@@ -384,6 +462,7 @@ export function Inspector() {
       {cropping && <CropSection layer={layer} />}
       {layer && !cropping && (
         <>
+          {layer.type === 'drawing' && <DrawSection layer={layer} />}
           <TransformSection layer={layer} />
           <AppearanceSection layer={layer} />
           {layer.type === 'text' && <TextSection layer={layer} />}

@@ -4,13 +4,16 @@
  * unknown keys are dropped, and ids are restricted to a safe charset.
  */
 import { createEmptyProject } from '../state/factories';
+import { MAX_POINTS_PER_STROKE, MAX_STROKES, MAX_TOTAL_POINTS } from './drawing';
 import {
   BLEND_MODES,
   DEFAULT_ADJUSTMENTS,
   type AssetMeta,
   type Background,
   type BlendMode,
+  type BrushTool,
   type CanvasSettings,
+  type DrawingLayer,
   type ImageLayer,
   type Layer,
   type LayerBase,
@@ -53,6 +56,7 @@ function oneOf<T extends string>(v: unknown, options: readonly T[], what: string
 
 const BLENDS = BLEND_MODES.map((b) => b.value) as readonly BlendMode[];
 const BACKINGS: readonly TextBacking[] = ['none', 'dark-pill', 'light-pill', 'dark-strip', 'light-strip'];
+const BRUSH_TOOLS: readonly BrushTool[] = ['pen', 'marker'];
 const FONT_STYLES: readonly TextLayer['fontStyle'][] = ['normal', 'bold', 'italic', 'italic bold'];
 
 function parseBase(o: Obj, i: number): LayerBase {
@@ -118,6 +122,33 @@ function parseLayer(v: unknown, i: number): Layer {
       lineHeight: num(o.lineHeight, `${w}.lineHeight`, 0.5, 4),
       backing: oneOf(o.backing, BACKINGS, `${w}.backing`),
       shadow: bool(o.shadow, `${w}.shadow`),
+    };
+    return layer;
+  }
+  if (o.type === 'drawing') {
+    const vb = obj(o.viewBox, `${w}.viewBox`);
+    if (!Array.isArray(o.strokes)) fail(`${w}.strokes must be an array`);
+    const rawStrokes = o.strokes as unknown[];
+    if (rawStrokes.length > MAX_STROKES) fail(`${w} has too many strokes`);
+    const total = rawStrokes.reduce<number>((n, sv) => n + (isObj(sv) && Array.isArray(sv.points) ? sv.points.length : 0), 0);
+    if (total > MAX_TOTAL_POINTS) fail(`${w} has too many points`);
+    const layer: DrawingLayer = {
+      ...base,
+      type: 'drawing',
+      viewBox: { width: num(vb.width, 'viewBox.width', 1, 100_000), height: num(vb.height, 'viewBox.height', 1, 100_000) },
+      strokes: rawStrokes.map((sv, j) => {
+        const so = obj(sv, `${w}.strokes[${j}]`);
+        const pts = so.points;
+        if (!Array.isArray(pts) || pts.length < 2 || pts.length % 2 !== 0 || pts.length > MAX_POINTS_PER_STROKE)
+          fail(`${w}.strokes[${j}].points is invalid`);
+        return {
+          tool: oneOf(so.tool, BRUSH_TOOLS, 'stroke.tool'),
+          color: color(so.color, 'stroke.color'),
+          width: num(so.width, 'stroke.width', 0.1, 1000),
+          opacity: num(so.opacity, 'stroke.opacity', 0, 1),
+          points: (pts as unknown[]).map((p) => num(p, 'stroke.point', -1e6, 1e6)),
+        };
+      }),
     };
     return layer;
   }

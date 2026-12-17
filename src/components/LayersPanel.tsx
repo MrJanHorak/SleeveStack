@@ -6,7 +6,7 @@ import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, us
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { restrictToParentElement, restrictToVertical } from './dndModifiers';
-import { ArrowDown, ArrowDownToLine, ArrowUp, ArrowUpToLine, Eye, EyeOff, GripVertical, Image as ImageIcon, Lock, Trash2, Type, Unlock } from 'lucide-react';
+import { ArrowDown, ArrowDownToLine, ArrowUp, ArrowUpToLine, Eye, EyeOff, GripVertical, Image as ImageIcon, Lock, PenLine, Trash2, Type, Unlock } from 'lucide-react';
 import { useState } from 'react';
 import { useAsset } from '../state/assetCache';
 import { useEditor } from '../state/editorContext';
@@ -14,10 +14,10 @@ import type { Layer } from '../types/project';
 
 function Thumb({ layer }: { layer: Layer }) {
   const asset = useAsset(layer.type === 'image' ? layer.assetId : '');
-  if (layer.type === 'text') {
+  if (layer.type !== 'image') {
     return (
       <div className="grid h-8 w-8 shrink-0 place-items-center rounded bg-[#2a2e34] text-neutral-300">
-        <Type size={14} />
+        {layer.type === 'text' ? <Type size={14} /> : <PenLine size={14} />}
       </div>
     );
   }

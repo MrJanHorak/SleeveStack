@@ -1,0 +1,98 @@
+# SleeveStack
+
+**A local-first editor for Spotify playlist covers.** Layer photos, crop, add text and hand-drawn
+doodles, set a mood, check how it reads at Spotify's sizes, and export a square JPG or PNG under
+Spotify's 4 MB limit. Everything happens in your browser. There's no account and no server, and
+your images are never uploaded.
+
+![The SleeveStack editor: layers on the left, the cover in the middle, mood controls and live Spotify previews on the right](docs/screenshots/editor.png)
+
+## Features
+
+- **Photo layers:** import with the picker, drag and drop, or paste (Ctrl+V). Phone photos
+  come in the right way up. Move, resize (aspect ratio locked by default) and rotate them
+  (Shift snaps to 15° steps). Reorder by dragging in the Layers list or with `[` `]`. Lock and
+  hide layers.
+- **Crop without stretching:** double-click a photo (or press Enter), drag to pan, and
+  scroll to zoom. Fit/Fill/Center are one click each.
+- **Text:** double-click to edit on the canvas. Size presets, letter spacing, line height,
+  pill or strip backings and shadow. Fonts are the ones already on your computer, so nothing is
+  downloaded.
+- **Drawing (new):** press **B** or click **Draw** to doodle on a new transparent layer with a
+  pen, marker or eraser. Works with a mouse, pen or touch. Strokes are vectors, so a drawing can
+  be moved, resized and rotated like any other layer without blurring. Drawing never changes
+  your photos.
+- **Mood:** solid or gradient background, film grain, colour wash, and brightness/contrast/
+  saturation/black & white for each photo.
+- **Layout starters:** 2×2, 3×3, Hero + 2 and Polaroid scatter. Photos snap into the slots,
+  and empty slots show a dashed placeholder that never exports.
+- **Spotify previews:** see the cover live at 300 px (header), 120 px (card) and 48 px (library
+  row) on Spotify's dark backgrounds.
+- **Snapping and guides:** snap to the centre, the edges, an optional safe zone and other
+  layers. Hold Alt to drag freely.
+- **Undo/redo** for every change (Ctrl+Z / Ctrl+Shift+Z).
+
+![Draw mode: pen, marker and eraser on their own transparent layer](docs/screenshots/draw-mode.png)
+
+## Export
+
+JPG or PNG at 640, 1080, 2000 or 3000 px square. JPGs automatically step down in quality until
+they're under Spotify's 4 MB limit. If a PNG is too big, SleeveStack offers an optimized JPG
+instead. Selection handles, guides and placeholders never appear in the exported file.
+
+![Export dialog showing a 3000 × 3000 JPG at 1.59 MB](docs/screenshots/export.png)
+
+## Your data stays on your device
+
+- Your work **autosaves in this browser** (IndexedDB). Reloading the page brings it back
+  exactly as you left it.
+- **Save backup** downloads a `.sleeve` file: a zip of your editable layers plus the original
+  images. **Open backup** restores it on any computer.
+- **More → Clear local data** deletes everything SleeveStack stored in this browser.
+- The production build includes a Content Security Policy that blocks requests to any other
+  server, so the app can't upload anything even by accident.
+
+## Keyboard shortcuts
+
+| Action | Keys |
+|---|---|
+| Undo / redo | Ctrl/Cmd+Z · Ctrl/Cmd+Shift+Z or Ctrl+Y |
+| Delete · duplicate | Delete/Backspace · Ctrl/Cmd+D |
+| Nudge | Arrows (1 px) · Shift+Arrows (10 px) |
+| Send backward / bring forward | `[` / `]` |
+| Crop a photo · edit text · draw on a drawing | Enter or double-click |
+| Draw on a new layer | B |
+| In draw mode: pen · marker · eraser · brush size | B · M · E · `[` `]` |
+| Finish crop or drawing · deselect | Esc |
+| Rotate in 15° steps · drag without snapping | hold Shift · hold Alt |
+
+## Device support
+
+SleeveStack is built for **laptops and desktops** with a recent Chrome, Edge, Firefox or Safari.
+Photo adjustments need Safari 18 or newer; older Safari shows photos unadjusted. Phones get a
+notice when the app opens: the full editor doesn't fit on a narrow screen yet (see the roadmap).
+Tablets in landscape work, and drawing accepts touch and stylus input.
+
+## Development
+
+Requires Node 22+.
+
+```sh
+npm install
+npm run dev         # http://localhost:5173
+npm run typecheck
+npm run lint
+npm test            # Vitest, pure logic
+npm run build       # → dist/ (static; deploy to Vercel, Netlify or any static host at /)
+npm run preview
+```
+
+Built with React 19, TypeScript, Vite, Tailwind CSS v4 and Konva (react-konva). Architecture
+notes and the rules contributors must keep (coordinate system, export, privacy, history) are in
+[AGENTS.md](AGENTS.md).
+
+## Roadmap
+
+- A phone-sized layout (canvas first, panels as bottom sheets) and pinch-to-zoom.
+- Snapping while resizing, not only while moving.
+- Bundled open-licence fonts, so backups look the same on every computer.

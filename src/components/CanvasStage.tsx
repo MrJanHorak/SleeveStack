@@ -19,6 +19,8 @@ import { CROP_GHOST_NAME, CropOverlay } from './CropOverlay';
 import { ImageNode } from './nodes/ImageNode';
 import { MoodOverlay } from './nodes/MoodOverlay';
 import { TextNode } from './nodes/TextNode';
+import { DrawingNode } from './nodes/DrawingNode';
+import { DrawOverlay } from './DrawOverlay';
 import { TextEditorOverlay } from './TextEditorOverlay';
 import { fittedHeight } from '../utils/textLayout';
 import { emptySlots, layoutSlots, type Slot } from '../utils/layouts';
@@ -122,7 +124,7 @@ function PasteboardMask({ scale }: { scale: number }) {
 
 export function CanvasStage({ stageRef }: { stageRef: RefObject<Konva.Stage | null> }) {
   const { state, dispatch } = useEditor();
-  const { doc, selectedId, cropId, view } = state;
+  const { doc, selectedId, cropId, drawId, view } = state;
   const containerRef = useRef<HTMLDivElement>(null);
   const transformerRef = useRef<Konva.Transformer>(null);
   const [viewport, setViewport] = useState({ width: 640, height: 640 });
@@ -161,8 +163,9 @@ export function CanvasStage({ stageRef }: { stageRef: RefObject<Konva.Stage | nu
   const originY = Math.round((stageH - displaySize) / 2);
 
   const selected = doc.layers.find((l) => l.id === selectedId) ?? null;
-  const attachable = !cropId && selected && selected.visible && !selected.locked ? selected.id : null;
+  const attachable = !cropId && !drawId && selected && selected.visible && !selected.locked ? selected.id : null;
   const cropLayer = doc.layers.find((l) => l.id === cropId);
+  const drawLayer = doc.layers.find((l) => l.id === drawId);
   const editingLayer = doc.layers.find((l) => l.id === editingTextId);
   const editingText = editingLayer?.type === 'text' ? editingLayer : null;
 
@@ -184,6 +187,7 @@ export function CanvasStage({ stageRef }: { stageRef: RefObject<Konva.Stage | nu
         const layer = find(id);
         if (layer?.type === 'image') dispatch({ type: 'enterCrop', id });
         if (layer?.type === 'text' && !layer.locked) setEditingTextId(id);
+        if (layer?.type === 'drawing' && !layer.locked) dispatch({ type: 'enterDraw', id });
       },
       onDragMove: (id, e) => {
         const { view: v, doc: d } = stateRef.current;
@@ -270,13 +274,16 @@ export function CanvasStage({ stageRef }: { stageRef: RefObject<Konva.Stage | nu
             >
               <KLayer name="artwork">
                 <BackgroundRect bg={doc.canvas.background} />
-                {doc.layers.map((layer) =>
-                  layer.type === 'image' ? (
-                    <ImageNode key={layer.id} layer={layer} handlers={handlers} cropping={layer.id === cropId} />
-                  ) : (
-                    <TextNode key={layer.id} layer={layer} handlers={handlers} editing={layer.id === editingTextId} />
-                  ),
-                )}
+                {doc.layers.map((layer) => {
+                  switch (layer.type) {
+                    case 'image':
+                      return <ImageNode key={layer.id} layer={layer} handlers={handlers} cropping={layer.id === cropId} />;
+                    case 'text':
+                      return <TextNode key={layer.id} layer={layer} handlers={handlers} editing={layer.id === editingTextId} />;
+                    case 'drawing':
+                      return <DrawingNode key={layer.id} layer={layer} handlers={handlers} drawing={drawId !== null} />;
+                  }
+                })}
                 <MoodOverlay canvas={doc.canvas} />
               </KLayer>
               <KLayer name={UI_CHROME_NAME}>
@@ -296,6 +303,9 @@ export function CanvasStage({ stageRef }: { stageRef: RefObject<Konva.Stage | nu
                 {view.layout && <SlotGuides slots={emptySlots(layoutSlots(view.layout), doc.layers)} scale={scale} />}
                 <SnapGuides register={registerGuides} scale={scale} />
                 {cropLayer?.type === 'image' && <CropOverlay layer={cropLayer} scale={scale} dispatch={dispatch} />}
+                {drawLayer?.type === 'drawing' && (
+                  <DrawOverlay key={drawLayer.id} layer={drawLayer} brush={view.brush} scale={scale} dispatch={dispatch} stateRef={stateRef} />
+                )}
                 <Transformer
                   ref={transformerRef}
                   keepRatio={view.keepRatio}
@@ -335,6 +345,12 @@ export function CanvasStage({ stageRef }: { stageRef: RefObject<Konva.Stage | nu
           </div>
         </div>
       </div>
+      {drawLayer && (
+        <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 rounded-full bg-[#1A1D21]/95 px-3 py-1.5 text-xs text-neutral-300 shadow-lg ring-1 ring-white/10">
+          Drawing on “{drawLayer.name}” · <kbd className="text-white">B</kbd> pen · <kbd className="text-white">E</kbd> eraser ·{' '}
+          <kbd className="text-white">Esc</kbd> done
+        </div>
+      )}
       {cropLayer && (
         <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 rounded-full bg-[#1A1D21]/95 px-3 py-1.5 text-xs text-neutral-300 shadow-lg ring-1 ring-white/10">
           Crop: drag to pan · scroll to zoom · <kbd className="text-white">Enter</kbd> done · <kbd className="text-white">Esc</kbd> cancel

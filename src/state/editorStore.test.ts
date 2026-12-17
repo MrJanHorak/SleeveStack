@@ -123,3 +123,59 @@ describe('editorReducer layer ops', () => {
     expect(s.selectedId).toBe(s.doc.layers[1].id);
   });
 });
+
+describe('draw mode', () => {
+  const stroke = { tool: 'pen' as const, color: '#ffffff', width: 12, opacity: 1, points: [0, 0, 100, 100] };
+  const drawing = (s: EditorState) => {
+    const l = s.doc.layers.find((x) => x.id === s.drawId);
+    if (l?.type !== 'drawing') throw new Error('no drawing');
+    return l;
+  };
+
+  it('discards a new drawing that never got a stroke, leaving no history', () => {
+    const s0 = withTwoLayers();
+    let s = editorReducer(s0, { type: 'enterDraw' });
+    expect(s.doc.layers).toHaveLength(3);
+    expect(s.selectedId).toBe(s.drawId);
+    s = editorReducer(s, { type: 'exitDraw' });
+    expect(s.doc).toBe(s0.doc);
+    expect(s.past).toBe(s0.past);
+    expect(s.drawId).toBeNull();
+  });
+
+  it('commits the new layer and its first stroke as one undo step, one step per stroke after', () => {
+    const s0 = withTwoLayers();
+    let s = editorReducer(s0, { type: 'enterDraw' });
+    const id = drawing(s).id;
+    s = editorReducer(s, { type: 'updateLayer', id, patch: { strokes: [stroke] }, commit: true });
+    expect(s.past).toHaveLength(s0.past.length + 1);
+    s = editorReducer(s, { type: 'updateLayer', id, patch: { strokes: [stroke, stroke] }, commit: true });
+    // Undo keeps draw mode and removes only the last stroke.
+    s = editorReducer(s, { type: 'undo' });
+    expect(s.drawId).toBe(id);
+    expect(drawing(s).strokes).toHaveLength(1);
+    // Undoing the first stroke removes the layer and leaves draw mode.
+    s = editorReducer(s, { type: 'undo' });
+    expect(s.doc.layers).toHaveLength(2);
+    expect(s.drawId).toBeNull();
+  });
+
+  it('undo during an untouched new drawing just discards it', () => {
+    const s0 = withTwoLayers();
+    let s = editorReducer(s0, { type: 'enterDraw' });
+    s = editorReducer(s, { type: 'undo' });
+    expect(s.doc).toBe(s0.doc);
+    expect(s.future).toHaveLength(0);
+  });
+
+  it('selecting another layer leaves draw mode; locked or non-drawing targets are refused', () => {
+    let s = withTwoLayers();
+    const img = s.doc.layers[0].id;
+    expect(editorReducer(s, { type: 'enterDraw', id: img }).drawId).toBeNull();
+    s = editorReducer(s, { type: 'enterDraw' });
+    s = editorReducer(s, { type: 'updateLayer', id: s.drawId ?? '', patch: { strokes: [stroke] }, commit: true });
+    s = editorReducer(s, { type: 'select', id: img });
+    expect(s.drawId).toBeNull();
+    expect(s.doc.layers).toHaveLength(3);
+  });
+});

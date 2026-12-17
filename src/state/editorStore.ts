@@ -9,10 +9,10 @@
  * `commit` action pushes exactly one history entry for the whole gesture.
  * Canvas drags/transforms dispatch only on dragend/transformend with `commit: true`.
  */
-import { LOGICAL_SIZE, type AssetMeta, type CanvasSettings, type ImageLayer, type Layer, type LayerId, type Project, type TextLayer, type ViewSettings } from '../types/project';
+import { LOGICAL_SIZE, type AssetMeta, type CanvasSettings, type DrawingLayer, type ImageLayer, type Layer, type LayerId, type Project, type TextLayer, type ViewSettings } from '../types/project';
 import { cropCenter, cropZoom, isStretched, makeCrop } from '../utils/cropMath';
 import { layoutSlots, placeInSlot, type LayoutId } from '../utils/layouts';
-import { createEmptyProject, newId } from './factories';
+import { createDrawingLayer, createEmptyProject, newId } from './factories';
 
 export const HISTORY_LIMIT = 100;
 
@@ -21,7 +21,8 @@ export type QuickLayout = 'center' | 'fit' | 'fill';
 
 export type ImagePatch = Partial<Omit<ImageLayer, 'id' | 'type'>>;
 export type TextPatch = Partial<Omit<TextLayer, 'id' | 'type'>>;
-export type LayerPatch = ImagePatch | TextPatch;
+export type DrawingPatch = Partial<Omit<DrawingLayer, 'id' | 'type'>>;
+export type LayerPatch = ImagePatch | TextPatch | DrawingPatch;
 
 export interface EditorState {
   doc: Project;
@@ -32,6 +33,8 @@ export interface EditorState {
   selectedId: LayerId | null;
   /** Image layer currently in crop mode (its crop edits form one transient gesture). */
   cropId: LayerId | null;
+  /** Drawing layer receiving brush strokes (draw mode). */
+  drawId: LayerId | null;
   view: ViewSettings;
 }
 
@@ -45,6 +48,8 @@ export type EditorAction =
   | { type: 'enterCrop'; id: LayerId }
   | { type: 'exitCrop'; apply: boolean }
   | { type: 'quickLayout'; id: LayerId; mode: QuickLayout }
+  | { type: 'enterDraw'; id?: LayerId }
+  | { type: 'exitDraw' }
   | { type: 'renameProject'; name: string }
   | { type: 'moveLayer'; fromIndex: number; toIndex: number }
   | { type: 'zOrder'; id: LayerId; op: ZOrderOp }
@@ -56,6 +61,7 @@ export type EditorAction =
   | { type: 'loadProject'; doc: Project }
   | { type: 'newProject' }
   | { type: 'setView'; patch: Partial<ViewSettings> }
+  | { type: 'setBrush'; patch: Partial<ViewSettings['brush']> }
   | { type: 'applyLayout'; layout: LayoutId | null };
 
 export function createInitialState(doc: Project = createEmptyProject()): EditorState {
@@ -66,7 +72,14 @@ export function createInitialState(doc: Project = createEmptyProject()): EditorS
     pendingBase: null,
     selectedId: null,
     cropId: null,
-    view: { layout: null, showSafeZone: false, snapping: true, keepRatio: true },
+    drawId: null,
+    view: {
+      layout: null,
+      showSafeZone: false,
+      snapping: true,
+      keepRatio: true,
+      brush: { tool: 'pen', color: '#ffffff', size: 12, opacity: 1 },
+    },
   };
 }
 
@@ -138,7 +151,23 @@ function keepSelection(state: EditorState): EditorState {
   let s = state;
   if (selectedId && !doc.layers.some((l) => l.id === selectedId)) s = { ...s, selectedId: null };
   if (cropId && !doc.layers.some((l) => l.id === cropId)) s = { ...s, cropId: null };
+  if (s.drawId && !doc.layers.some((l) => l.id === s.drawId)) s = { ...s, drawId: null };
   return s;
+}
+
+/**
+ * Leave draw mode. A drawing created for this session that never received a stroke is discarded
+ * without a trace (its creation was only ever transient).
+ */
+function endDraw(state: EditorState): EditorState {
+  if (!state.drawId) return state;
+  const s = { ...state, drawId: null };
+  const layer = s.doc.layers.find((l) => l.id === state.drawId);
+  const unborn = s.pendingBase && !s.pendingBase.layers.some((l) => l.id === state.drawId);
+  if (layer?.type === 'drawing' && layer.strokes.length === 0 && unborn && s.pendingBase) {
+    return { ...s, doc: s.pendingBase, pendingBase: null, selectedId: s.selectedId === state.drawId ? null : s.selectedId };
+  }
+  return s.pendingBase ? commitDoc(s, s.doc) : s;
 }
 
 /** Leave crop mode, keeping (apply) or discarding the crop gesture. */
@@ -233,7 +262,8 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
 
     case 'select': {
       if (state.selectedId === action.id) return state;
-      const s = state.cropId && state.cropId !== action.id ? endCrop(state, true) : state;
+      let s = state.cropId && state.cropId !== action.id ? endCrop(state, true) : state;
+      if (s.drawId && s.drawId !== action.id) s = endDraw(s);
       return { ...s, selectedId: action.id };
     }
 
@@ -257,6 +287,21 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
     case 'exitCrop':
       return endCrop(state, action.apply);
 
+    case 'enterDraw': {
+      const s = endDraw(endCrop(state, true));
+      const target = action.id ? s.doc.layers.find((l) => l.id === action.id) : undefined;
+      if (target) {
+        if (target.type !== 'drawing' || target.locked) return s;
+        return { ...s, drawId: target.id, selectedId: target.id };
+      }
+      // New drawing on top. Its creation stays transient until the first stroke commits.
+      const layer = createDrawingLayer(s.doc.layers.filter((l) => l.type === 'drawing').length);
+      return { ...transientDoc(s, withLayers(s.doc, [...s.doc.layers, layer])), drawId: layer.id, selectedId: layer.id };
+    }
+
+    case 'exitDraw':
+      return endDraw(state);
+
     case 'quickLayout': {
       const layer = state.doc.layers.find((l) => l.id === action.id);
       if (!layer) return state;
@@ -264,7 +309,11 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
     }
 
     case 'undo': {
-      const s0 = state.cropId ? endCrop(state, true) : state;
+      const d0 = state.cropId ? endCrop(state, true) : state;
+      // An untouched new drawing is simply discarded; otherwise stay in draw mode across undo.
+      const d1 = endDraw(d0);
+      if (d0.drawId && d1.doc !== d0.doc && d1.past === d0.past) return d1;
+      const s0 = { ...d1, drawId: d0.drawId };
       const s = s0.pendingBase ? commitDoc(s0, s0.doc) : s0;
       const prev = s.past[s.past.length - 1];
       if (!prev) return s;
@@ -272,7 +321,11 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
     }
 
     case 'redo': {
-      const s0 = state.cropId ? endCrop(state, true) : state;
+      const d0 = state.cropId ? endCrop(state, true) : state;
+      // An untouched new drawing is simply discarded; otherwise stay in draw mode across undo.
+      const d1 = endDraw(d0);
+      if (d0.drawId && d1.doc !== d0.doc && d1.past === d0.past) return d1;
+      const s0 = { ...d1, drawId: d0.drawId };
       const s = s0.pendingBase ? commitDoc(s0, s0.doc) : s0;
       const [next, ...rest] = s.future;
       if (!next) return s;
@@ -287,6 +340,9 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
 
     case 'setView':
       return { ...state, view: { ...state.view, ...action.patch } };
+
+    case 'setBrush':
+      return { ...state, view: { ...state.view, brush: { ...state.view.brush, ...action.patch } } };
 
     case 'applyLayout': {
       const s = { ...endCrop(state, true), view: { ...state.view, layout: action.layout } };

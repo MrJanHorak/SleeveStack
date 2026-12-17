@@ -99,7 +99,31 @@ export interface TextLayer extends LayerBase {
   shadow: boolean;
 }
 
-export type Layer = ImageLayer | TextLayer;
+export type BrushTool = 'pen' | 'marker';
+
+/** One freehand stroke. Points are flat [x0, y0, x1, y1, …] in the drawing's viewBox space. */
+export interface DrawStroke {
+  tool: BrushTool;
+  color: string;
+  /** Stroke width in viewBox units. */
+  width: number;
+  /** 0..1 */
+  opacity: number;
+  points: number[];
+}
+
+/**
+ * Vector drawing on its own transparent layer. Strokes live in a fixed viewBox; the frame
+ * (width/height) scales that viewBox, so resizing the layer scales the drawing like any vector.
+ * Drawing never modifies other layers' pixels.
+ */
+export interface DrawingLayer extends LayerBase {
+  type: 'drawing';
+  viewBox: { width: number; height: number };
+  strokes: DrawStroke[];
+}
+
+export type Layer = ImageLayer | TextLayer | DrawingLayer;
 export type LayerType = Layer['type'];
 
 export type Background =
@@ -140,6 +164,19 @@ export interface ViewSettings {
   snapping: boolean;
   /** When false, Transformer distorts freely and shows edge anchors. */
   keepRatio: boolean;
+  /** Brush used in draw mode (a preference, not part of the cover). */
+  brush: BrushSettings;
+}
+
+export type DrawTool = BrushTool | 'eraser';
+
+export interface BrushSettings {
+  tool: DrawTool;
+  color: string;
+  /** Logical px. */
+  size: number;
+  /** 0..1 */
+  opacity: number;
 }
 
 export type ExportFormat = 'jpeg' | 'png';

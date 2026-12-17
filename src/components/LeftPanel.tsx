@@ -1,4 +1,4 @@
-import { ImagePlus, Loader2, Type } from 'lucide-react';
+import { ImagePlus, Loader2, PenLine, Type } from 'lucide-react';
 import { useRef } from 'react';
 import { useEditor } from '../state/editorContext';
 import { createTextLayer } from '../state/factories';
@@ -18,13 +18,21 @@ export function LeftPanel({ onImportFiles, importing }: { onImportFiles: (files:
   return (
     <aside className="panel flex w-64 shrink-0 flex-col border-r">
       <div className="space-y-2 border-b border-white/5 p-3">
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-3 gap-2">
           <button className="btn justify-center py-2" onClick={() => inputRef.current?.click()} disabled={importing}>
             {importing ? <Loader2 size={15} className="animate-spin" /> : <ImagePlus size={15} />}
             Images
           </button>
           <button className="btn justify-center py-2" onClick={addText}>
             <Type size={15} /> Text
+          </button>
+          <button
+            className="btn justify-center py-2"
+            title="Draw on a new transparent layer (B)"
+            aria-pressed={state.drawId !== null}
+            onClick={() => dispatch(state.drawId ? { type: 'exitDraw' } : { type: 'enterDraw' })}
+          >
+            <PenLine size={15} /> Draw
           </button>
         </div>
         <input

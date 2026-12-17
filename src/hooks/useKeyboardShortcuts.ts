@@ -5,6 +5,7 @@
 import { useEffect, useRef } from 'react';
 import { useEditor } from '../state/editorContext';
 import type { EditorState } from '../state/editorStore';
+import { MAX_BRUSH, MIN_BRUSH } from '../utils/drawing';
 
 export function isTypingTarget(t: EventTarget | null): boolean {
   return t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName));
@@ -54,6 +55,27 @@ export function useKeyboardShortcuts(): void {
         return; // other shortcuts are suspended while cropping
       }
 
+      if (s.drawId) {
+        const brush = s.view.brush;
+        if (e.key === 'Escape' || e.key === 'Enter') {
+          e.preventDefault();
+          dispatch({ type: 'exitDraw' });
+        } else if (!mod && (key === 'b' || key === 'p')) dispatch({ type: 'setBrush', patch: { tool: 'pen' } });
+        else if (!mod && key === 'm') dispatch({ type: 'setBrush', patch: { tool: 'marker' } });
+        else if (!mod && key === 'e') dispatch({ type: 'setBrush', patch: { tool: 'eraser' } });
+        else if (e.key === '[' || e.key === ']') {
+          e.preventDefault();
+          const size = Math.round(Math.min(MAX_BRUSH, Math.max(MIN_BRUSH, brush.size * (e.key === ']' ? 1.25 : 0.8))));
+          dispatch({ type: 'setBrush', patch: { size } });
+        }
+        return; // layer shortcuts (delete, nudge, z-order) are suspended while drawing
+      }
+
+      if (!mod && key === 'b') {
+        e.preventDefault();
+        dispatch({ type: 'enterDraw', id: layer?.type === 'drawing' ? layer.id : undefined });
+        return;
+      }
       if (e.key === 'Escape') {
         dispatch({ type: 'select', id: null });
         return;
@@ -72,6 +94,9 @@ export function useKeyboardShortcuts(): void {
       } else if (e.key === 'Enter' && layer.type === 'image') {
         e.preventDefault();
         dispatch({ type: 'enterCrop', id: layer.id });
+      } else if (e.key === 'Enter' && layer.type === 'drawing' && !layer.locked) {
+        e.preventDefault();
+        dispatch({ type: 'enterDraw', id: layer.id });
       } else if (e.key in ARROWS && !mod) {
         e.preventDefault();
         if (layer.locked) return;
@@ -82,7 +107,8 @@ export function useKeyboardShortcuts(): void {
       }
     };
     const onKeyUp = (e: KeyboardEvent) => {
-      if (e.key in ARROWS && stateRef.current.pendingBase && !stateRef.current.cropId) dispatch({ type: 'commit' });
+      const st = stateRef.current;
+      if (e.key in ARROWS && st.pendingBase && !st.cropId && !st.drawId) dispatch({ type: 'commit' });
     };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);

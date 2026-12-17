@@ -1,6 +1,6 @@
 import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
-import { createImageLayer, createTextLayer } from '../state/factories';
+import { createDrawingLayer, createImageLayer, createTextLayer } from '../state/factories';
 import type { AssetMeta, Project } from '../types/project';
 import { createBundle, readBundle } from './projectBundle';
 import { ProjectFormatError, parseProject } from './projectSchema';
@@ -14,7 +14,11 @@ function sampleDoc(): Project {
     id: 'proj_test',
     name: 'Late night',
     canvas: { background: { kind: 'gradient', from: '#112233', to: '#445566', angle: 45 }, grain: { enabled: true, amount: 0.3 }, tint: { enabled: false, color: '#ff0000', amount: 0.1 } },
-    layers: [img, createTextLayer({ text: 'HELLO' })],
+    layers: [
+      img,
+      createTextLayer({ text: 'HELLO' }),
+      { ...createDrawingLayer(), rotation: 12, strokes: [{ tool: 'marker', color: '#1ed760', width: 24, opacity: 0.5, points: [10, 20, 30.5, 40, 50, 60] }] },
+    ],
     assets: { [meta.id]: meta },
   };
 }
@@ -57,5 +61,16 @@ describe('parseProject', () => {
     expect(parsed).not.toHaveProperty('evil');
     expect(parsed.layers[0]).not.toHaveProperty('extra');
     expect(parsed.layers[0].opacity).toBe(1);
+  });
+
+  it('rejects malformed drawing strokes', () => {
+    const doc = sampleDoc();
+    const d = doc.layers[2];
+    const bad = (strokes: unknown) => parseProject({ ...doc, layers: [{ ...d, strokes }] });
+    expect(() => bad('nope')).toThrow(ProjectFormatError);
+    expect(() => bad([{ tool: 'pen', color: '#fff', width: 4, opacity: 1, points: [1, 2, 3] }])).toThrow(ProjectFormatError);
+    expect(() => bad([{ tool: 'spray', color: '#fff', width: 4, opacity: 1, points: [1, 2] }])).toThrow(ProjectFormatError);
+    expect(() => bad([{ tool: 'pen', color: 'red;', width: 4, opacity: 1, points: [1, 2] }])).toThrow(ProjectFormatError);
+    expect(() => bad([{ tool: 'pen', color: '#fff', width: 4, opacity: 1, points: [1, 'x'] }])).toThrow(ProjectFormatError);
   });
 });

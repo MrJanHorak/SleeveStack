@@ -2,6 +2,7 @@ import {
   DEFAULT_ADJUSTMENTS,
   LOGICAL_SIZE,
   type AssetMeta,
+  type DrawingLayer,
   type ImageLayer,
   type Project,
   type TextLayer,
@@ -87,5 +88,25 @@ export function createTextLayer(partial: Partial<Omit<TextLayer, 'id' | 'type'>>
     backing: 'none',
     shadow: true,
     ...partial,
+  };
+}
+
+/** A new drawing spans the whole canvas; its viewBox matches the logical canvas 1:1. */
+export function createDrawingLayer(index = 0): DrawingLayer {
+  return {
+    id: newId('drw'),
+    type: 'drawing',
+    name: index ? `Drawing ${index + 1}` : 'Drawing',
+    x: LOGICAL_SIZE / 2,
+    y: LOGICAL_SIZE / 2,
+    width: LOGICAL_SIZE,
+    height: LOGICAL_SIZE,
+    rotation: 0,
+    opacity: 1,
+    visible: true,
+    locked: false,
+    blendMode: 'source-over',
+    viewBox: { width: LOGICAL_SIZE, height: LOGICAL_SIZE },
+    strokes: [],
   };
 }
