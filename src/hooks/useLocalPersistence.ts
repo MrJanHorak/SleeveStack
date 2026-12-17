@@ -9,7 +9,7 @@ import type { AssetId, Project } from '../types/project';
 import { downloadBlob, exportFileName } from '../utils/exportCover';
 import { hydrateAsset } from '../utils/imageLoader';
 import { BUNDLE_EXT, createBundle, readBundle } from '../utils/projectBundle';
-import { StorageQuotaError, clearLocalData, loadProject, saveProject } from '../utils/storage';
+import { StorageQuotaError, clearDraft, clearLocalData, loadProject, saveProject } from '../utils/storage';
 
 export type SaveStatus = 'restoring' | 'idle' | 'saving' | 'saved' | 'error';
 const SAVE_DEBOUNCE_MS = 700;
@@ -85,7 +85,7 @@ export function useLocalPersistence() {
     if (!restored.current) return;
     const t = window.setTimeout(() => {
       setStatus('saving');
-      const work = doc.layers.length === 0 ? clearLocalData().then(() => Date.now()) : saveProject(doc, getBlob);
+      const work = doc.layers.length === 0 ? clearDraft().then(() => Date.now()) : saveProject(doc, getBlob);
       work
         .then((at) => {
           setSavedAt(at);

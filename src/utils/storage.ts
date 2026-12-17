@@ -2,13 +2,18 @@
  * Local-only persistence in IndexedDB (never leaves the browser).
  *   sleevestack-project / kv     → the project manifest JSON (no image bytes)
  *   sleevestack-assets  / blobs  → original image Blobs keyed by asset id
+ *   sleevestack-templates / kv   → the user's saved templates (JSON, no image bytes)
  */
 import { clear, createStore, delMany, get, getMany, keys, set, setMany } from 'idb-keyval';
 import type { AssetId, Project } from '../types/project';
 import { parseProject } from './projectSchema';
+import { parseSavedTemplates, type SavedTemplate } from './savedTemplates';
 
 const projectStore = createStore('sleevestack-project', 'kv');
 const assetStore = createStore('sleevestack-assets', 'blobs');
+// Separate database: emptying the canvas clears the draft, never the user's templates.
+const templateStore = createStore('sleevestack-templates', 'kv');
+const TEMPLATES_KEY = 'saved';
 const MANIFEST_KEY = 'current';
 
 interface Manifest {
@@ -65,9 +70,27 @@ export async function loadProject(): Promise<RestoredProject | null> {
   return { doc, blobs, savedAt };
 }
 
-/** Wipe every autosaved draft and image Blob from this browser. */
-export async function clearLocalData(): Promise<void> {
+/** Drop the autosaved draft and its image Blobs (the canvas was emptied). */
+export async function clearDraft(): Promise<void> {
   await Promise.all([clear(projectStore), clear(assetStore)]);
+}
+
+/** Wipe everything SleeveStack stored in this browser: draft, images and saved templates. */
+export async function clearLocalData(): Promise<void> {
+  await Promise.all([clear(projectStore), clear(assetStore), clear(templateStore)]);
+}
+
+export async function loadSavedTemplates(): Promise<SavedTemplate[]> {
+  return parseSavedTemplates(await get(TEMPLATES_KEY, templateStore));
+}
+
+export async function storeSavedTemplates(list: readonly SavedTemplate[]): Promise<void> {
+  try {
+    await set(TEMPLATES_KEY, list, templateStore);
+  } catch (e) {
+    if (isQuotaError(e)) throw new StorageQuotaError('Browser storage is full \u2014 the template was not saved.');
+    throw e;
+  }
 }
 
 export async function storageEstimate(): Promise<{ usage: number; quota: number } | null> {

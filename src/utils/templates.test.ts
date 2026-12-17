@@ -39,6 +39,14 @@ describe('templates', () => {
     }
   });
 
+  it('every template filled with photos still passes the strict validator', () => {
+    for (const t of TEMPLATES) {
+      const doc = docWith(t.slots.length);
+      const built = buildTemplate(t, doc, fit);
+      expect(() => parseProject({ ...doc, canvas: built.canvas, layers: built.layers }), t.id).not.toThrow();
+    }
+  });
+
   it('fills slots with the top-most photos and hides extras', () => {
     const doc = docWith(3);
     const vinyl = templateById('vinyl');

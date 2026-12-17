@@ -27,9 +27,11 @@ shortcut and touch gesture, and where your data lives.
 - **Text:** double-click to edit on the canvas. Size presets, letter spacing, line height,
   pill or strip backings and shadow. Fonts (including a handwritten style) are the ones already
   on your computer, so nothing is downloaded.
-- **Templates (new):** 34 complete designs in five groups:
+- **Templates (new):** 47 complete designs in seven groups:
   - *Photo & film:* Polaroid, Polaroid Pile, Film Strip, Film Roll, Contact Sheet, Slide, Moodboard
   - *Bold type:* Big Type, Duotone, Magazine, Minimal, Retro Sunset
+  - *Moods:* Chill, Hype, Rainy Day, Love, Sunshine, Dreamy, Nostalgia, Focus
+  - *Aesthetics:* Y2K, Swiss Poster, Scrapbook, Risograph, Newspaper
   - *Music:* Mixtape, Neon Tape, J-Card, Vinyl, Record Sleeve, Picture Disc
   - *Genres:* Hip-Hop, Punk Zine, Lo-fi, Synthwave, Jazz, Metal, Country, Pop, Techno, Classical
   - *Occasions:* Birthday, Wedding, Holiday, Halloween, New Year's Eve, Year in Review
@@ -37,6 +39,11 @@ shortcut and touch gesture, and where your data lives.
   Applying one keeps your photos (they drop into the template's frames), carries your title
   over, and leaves every layer editable. Extra photos and text are hidden, not deleted. One Undo
   puts everything back.
+- **Your own templates (new):** made a look you want for a whole series of playlists? Open
+  **Templates → Save as template**. It keeps the background, mood, text, shapes and drawings;
+  each visible photo becomes a frame. For the next playlist, pick it under **My templates**, add
+  new photos (they drop into the frames) and change the title. Saved templates hold no photos,
+  stay in this browser, and are not included in `.sleeve` backups.
 - **Shapes (new):** rectangles, ellipses and lines with fill, outline, dashes, rounded corners
   and a drop shadow — for labels, badges, frames and dividers.
 - **Drawing:** press **B** or click **Draw** to doodle on a new transparent layer with a
@@ -76,7 +83,8 @@ instead. Selection handles, guides and placeholders never appear in the exported
   exactly as you left it.
 - **Save backup** downloads a `.sleeve` file: a zip of your editable layers plus the original
   images. **Open backup** restores it on any computer.
-- **More → Clear local data** deletes everything SleeveStack stored in this browser.
+- **More → Clear local data** deletes everything SleeveStack stored in this browser, saved
+  templates included.
 - The production build includes a Content Security Policy that blocks requests to any other
   server, so the app can't upload anything even by accident.
 

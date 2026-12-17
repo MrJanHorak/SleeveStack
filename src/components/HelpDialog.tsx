@@ -3,6 +3,7 @@
  * the five steps, cover tips, keyboard shortcuts (keycaps), touch gestures, and where data lives.
  */
 import {
+  BookmarkPlus,
   Contrast,
   Download,
   Eye,
@@ -16,6 +17,7 @@ import {
   Pointer,
   Save,
   ShieldCheck,
+  Sparkles,
   Trash2,
   Type,
   X,
@@ -86,6 +88,16 @@ const TIPS: { icon: LucideIcon; title: string; text: string }[] = [
     title: "Leave air",
     text: "Empty space reads as confident. Not every corner needs a sticker.",
   },
+  {
+    icon: BookmarkPlus,
+    title: "Make it a series",
+    text: "Templates → Save as template keeps your style. Next playlist: apply it, add new photos, change the title.",
+  },
+  {
+    icon: Sparkles,
+    title: "Match the mood",
+    text: "Moods and Aesthetics templates (chill, rainy day, Y2K, risograph…) set colour and type in one click.",
+  },
 ];
 
 /** Each row: alternative key combos (each a list of keys), then what they do. */
@@ -139,6 +151,11 @@ const DATA: { icon: LucideIcon; title: string; text: string }[] = [
     text: "Your work is kept in this browser only and restored when you come back.",
   },
   {
+    icon: BookmarkPlus,
+    title: "Saved templates",
+    text: "Your own templates keep layout, colours, text and drawings, but no photos. They stay in this browser.",
+  },
+  {
     icon: Save,
     title: "Backups",
     text: "Save backup downloads a .sleeve file (layers + original photos) to open on any device.",
@@ -146,7 +163,7 @@ const DATA: { icon: LucideIcon; title: string; text: string }[] = [
   {
     icon: Trash2,
     title: "Clear local data",
-    text: "Removes everything SleeveStack stored in this browser.",
+    text: "Removes everything SleeveStack stored in this browser, including your saved templates.",
   },
 ];
 
@@ -317,7 +334,7 @@ export function HelpDialog({
           {tab === "tips" && (
             <div className="grid gap-2.5 sm:grid-cols-2">
               {TIPS.map((t, i) => (
-                <Card key={t.title} {...t} color={STEPS[i].color} />
+                <Card key={t.title} {...t} color={STEPS[i % STEPS.length].color} />
               ))}
             </div>
           )}

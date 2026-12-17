@@ -6,6 +6,7 @@
 import { createEmptyProject } from '../state/factories';
 import { MAX_POINTS_PER_STROKE, MAX_STROKES, MAX_TOTAL_POINTS } from './drawing';
 import {
+  type Adjustments,
   BLEND_MODES,
   DEFAULT_ADJUSTMENTS,
   type AssetMeta,
@@ -23,6 +24,7 @@ import {
   type TextBacking,
   type TextLayer,
 } from '../types/project';
+import type { Slot, SlotStyle } from './layouts';
 
 export class ProjectFormatError extends Error {}
 
@@ -79,6 +81,39 @@ function parseBase(o: Obj, i: number): LayerBase {
   };
 }
 
+function parseAdjustments(adj: Obj): Adjustments {
+  return {
+    brightness: typeof adj.brightness === 'number' ? num(adj.brightness, 'brightness', -0.5, 0.5) : DEFAULT_ADJUSTMENTS.brightness,
+    contrast: typeof adj.contrast === 'number' ? num(adj.contrast, 'contrast', -50, 50) : DEFAULT_ADJUSTMENTS.contrast,
+    saturation: typeof adj.saturation === 'number' ? num(adj.saturation, 'saturation', -1, 1) : DEFAULT_ADJUSTMENTS.saturation,
+    grayscale: typeof adj.grayscale === 'boolean' ? adj.grayscale : DEFAULT_ADJUSTMENTS.grayscale,
+  };
+}
+
+/** A photo slot of a saved template (untrusted: comes from IndexedDB). */
+export function parseSlot(v: unknown, i: number): Slot {
+  const o = obj(v, `slots[${i}]`);
+  const w = `slots[${i}]`;
+  const slot: Slot = {
+    x: num(o.x, `${w}.x`, -5000, 5000),
+    y: num(o.y, `${w}.y`, -5000, 5000),
+    width: num(o.width, `${w}.width`, 1, 10_000),
+    height: num(o.height, `${w}.height`, 1, 10_000),
+    rotation: num(o.rotation, `${w}.rotation`, -3600, 3600),
+  };
+  if (o.style === undefined) return slot;
+  const st = obj(o.style, `${w}.style`);
+  const style: SlotStyle = {};
+  if (st.cornerRadius !== undefined) style.cornerRadius = st.cornerRadius === 'circle' ? 'circle' : num(st.cornerRadius, `${w}.cornerRadius`, 0, 10_000);
+  if (st.stroke !== undefined) {
+    const sk = obj(st.stroke, `${w}.stroke`);
+    style.stroke = { width: num(sk.width, 'stroke.width', 0, 500), color: color(sk.color, 'stroke.color') };
+  }
+  if (st.shadow !== undefined) style.shadow = bool(st.shadow, `${w}.shadow`);
+  if (st.adjustments !== undefined) style.adjustments = parseAdjustments(obj(st.adjustments, `${w}.adjustments`));
+  return { ...slot, style };
+}
+
 function parseLayer(v: unknown, i: number): Layer {
   const o = obj(v, `layers[${i}]`);
   const base = parseBase(o, i);
@@ -86,7 +121,7 @@ function parseLayer(v: unknown, i: number): Layer {
   if (o.type === 'image') {
     const crop = obj(o.crop, `${w}.crop`);
     const stroke = obj(o.stroke, `${w}.stroke`);
-    const adj = isObj(o.adjustments) ? o.adjustments : {};
+    const adj: Obj = isObj(o.adjustments) ? o.adjustments : {};
     const layer: ImageLayer = {
       ...base,
       type: 'image',
@@ -102,12 +137,7 @@ function parseLayer(v: unknown, i: number): Layer {
       shadow: bool(o.shadow, `${w}.shadow`),
       flipX: bool(o.flipX, `${w}.flipX`),
       flipY: bool(o.flipY, `${w}.flipY`),
-      adjustments: {
-        brightness: typeof adj.brightness === 'number' ? num(adj.brightness, 'brightness', -0.5, 0.5) : DEFAULT_ADJUSTMENTS.brightness,
-        contrast: typeof adj.contrast === 'number' ? num(adj.contrast, 'contrast', -50, 50) : DEFAULT_ADJUSTMENTS.contrast,
-        saturation: typeof adj.saturation === 'number' ? num(adj.saturation, 'saturation', -1, 1) : DEFAULT_ADJUSTMENTS.saturation,
-        grayscale: typeof adj.grayscale === 'boolean' ? adj.grayscale : DEFAULT_ADJUSTMENTS.grayscale,
-      },
+      adjustments: parseAdjustments(adj),
     };
     return layer;
   }

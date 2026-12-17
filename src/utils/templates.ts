@@ -11,6 +11,7 @@ import { createDrawingLayer, createEmptyProject, createShapeLayer, createTextLay
 import {
   type CanvasSettings,
   type DrawStroke,
+  type DrawingLayer,
   type ImageLayer,
   type Layer,
   type Project,
@@ -18,9 +19,27 @@ import {
   type TextLayer,
 } from '../types/project';
 import { FONT_CONDENSED, FONT_HAND, FONT_HEAVY, FONT_MONO, FONT_SANS, FONT_SERIF } from './fonts';
-import { layoutSlots, placeInSlot, type LayoutId, type Slot } from './layouts';
+import { LAYOUTS, layoutSlots, placeInSlot, type LayoutId, type Slot } from './layouts';
 
-export type TemplateId =
+/** A template the user saved from their own design (stored in IndexedDB, never bundled). */
+export type UserTemplateId = `user-${string}`;
+
+export type TemplateId = BuiltinTemplateId | UserTemplateId;
+
+export type BuiltinTemplateId =
+  | 'mood-chill'
+  | 'mood-hype'
+  | 'mood-rainy'
+  | 'mood-love'
+  | 'mood-sunshine'
+  | 'mood-dreamy'
+  | 'mood-nostalgia'
+  | 'mood-focus'
+  | 'y2k'
+  | 'swiss'
+  | 'scrapbook'
+  | 'riso'
+  | 'newspaper'
   | 'boom-bap'
   | 'punk-zine'
   | 'lofi'
@@ -69,13 +88,15 @@ export type TemplateItem =
   | { kind: 'shape'; props: ShapeProps }
   | { kind: 'text'; role: TextRole; props: TextProps }
   /** Many small marks (confetti, snow, sparkles) as one vector drawing layer. */
-  | { kind: 'drawing'; name: string; strokes: DrawStroke[] };
+  | { kind: 'drawing'; name: string; strokes: DrawStroke[]; props?: Partial<Omit<DrawingLayer, 'id' | 'type' | 'strokes' | 'decoration'>> };
 
-export type TemplateCategory = 'bold' | 'music' | 'genre' | 'photo' | 'occasion';
+export type TemplateCategory = 'mine' | 'bold' | 'mood' | 'style' | 'music' | 'genre' | 'photo' | 'occasion';
 
 export const TEMPLATE_CATEGORIES: readonly { id: TemplateCategory; label: string }[] = [
   { id: 'photo', label: 'Photo & film' },
   { id: 'bold', label: 'Bold type' },
+  { id: 'mood', label: 'Moods' },
+  { id: 'style', label: 'Aesthetics' },
   { id: 'music', label: 'Music' },
   { id: 'genre', label: 'Genres' },
   { id: 'occasion', label: 'Occasions' },
@@ -188,6 +209,27 @@ function retroGrid(horizon: number, color: string): DrawStroke[] {
   const rows = [8, 22, 42, 70, 108, 160, 228, 318, 430].map((d) => pen([0, horizon + d, S, horizon + d], color, 3, 0.85));
   const cols = [-900, -600, -360, -160, 0, 160, 360, 600, 900].map((dx) => pen([S / 2 + dx * 0.04, horizon, S / 2 + dx * 1.25, S], color, 3, 0.85));
   return [...rows, ...cols];
+}
+
+/** Heart outline (the classic parametric heart), `size` px wide. */
+function heart(cx: number, cy: number, size: number): number[] {
+  const pts: number[] = [];
+  const k = size / 34;
+  for (let i = 0; i <= 40; i++) {
+    const t = (i / 40) * Math.PI * 2;
+    pts.push(cx + 16 * Math.sin(t) ** 3 * k, cy - (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * k);
+  }
+  return pts;
+}
+
+/** Slanted rain streaks over the whole canvas. */
+function rain(seed: number, n: number, color: string): DrawStroke[] {
+  const r = seeded(seed);
+  return Array.from({ length: n }, () => {
+    const x = r() * S;
+    const y = r() * S;
+    return pen([x, y, x - 14, y + 44], color, 3, 0.35 + r() * 0.35);
+  });
 }
 
 const outside = (cx: number, cy: number, r: number) => (x: number, y: number) => Math.hypot(x - cx, y - cy) < r;
@@ -626,7 +668,7 @@ export const TEMPLATES: readonly Template[] = [
     label: 'Punk Zine',
     description: 'Photocopied, taped and scribbled',
     canvas: canvas({ background: solid('#f2e600'), grain: { enabled: true, amount: 0.35 } }),
-    slots: [{ x: 540, y: 450, width: 780, height: 600, rotation: -4, style: { adjustments: { grayscale: true, contrast: 70, brightness: 0.05 } } }],
+    slots: [{ x: 540, y: 450, width: 780, height: 600, rotation: -4, style: { adjustments: { grayscale: true, contrast: 50, brightness: 0.05 } } }],
     items: [
       draw('Scribbles', [pen(zigzag(760, 1030, 70, 26, 30), '#111111', 9), pen(zigzag(40, 300, 990, 22, 26), '#111111', 9), pen(arc(150, 140, 70, 0, 330, 20), '#e6007e', 12)]),
       PHOTOS,
@@ -644,7 +686,7 @@ export const TEMPLATES: readonly Template[] = [
     label: 'Lo-fi',
     description: 'Dusky window, crescent moon, soft type',
     canvas: canvas({ background: { kind: 'gradient', from: '#2d1b4e', to: '#f7a6c1', angle: 90 }, grain: { enabled: true, amount: 0.3 } }),
-    slots: [{ x: 540, y: 460, width: 600, height: 600, rotation: 0, style: { cornerRadius: 40, stroke: { color: '#f6e7ff', width: 14 }, adjustments: { contrast: -10, saturation: -20 } } }],
+    slots: [{ x: 540, y: 460, width: 600, height: 600, rotation: 0, style: { cornerRadius: 40, stroke: { color: '#f6e7ff', width: 14 }, adjustments: { contrast: -10, saturation: -0.2 } } }],
     items: [
       scatter('Stars', 21, 14, (x, y) => (x > 200 && x < 880) || y > 420, (x, y, r) => dot(x, y, 5 + Math.round(r() * 6), '#fff4d6', 0.6 + r() * 0.4)),
       draw('Moon', [pen(arc(130, 130, 48, 70, 290, 22), '#ffe6a7', 18)]),
@@ -697,7 +739,7 @@ export const TEMPLATES: readonly Template[] = [
     label: 'Metal',
     description: 'Dark photo, blood-red serif, sharp edges',
     canvas: canvas({ background: solid('#0a0a0a'), grain: { enabled: true, amount: 0.4 } }),
-    slots: [{ x: S / 2, y: S / 2, width: S, height: S, rotation: 0, style: { adjustments: { grayscale: true, contrast: 55, brightness: -0.35 } } }],
+    slots: [{ x: S / 2, y: S / 2, width: S, height: S, rotation: 0, style: { adjustments: { grayscale: true, contrast: 50, brightness: -0.35 } } }],
     items: [
       PHOTOS,
       shape({ name: 'Frame', shape: 'rect', x: S / 2, y: S / 2, width: 1020, height: 1020, fillEnabled: false, stroke: { width: 3, color: '#b00000' } }),
@@ -796,10 +838,239 @@ export const TEMPLATES: readonly Template[] = [
       shape({ name: 'Rule bottom', shape: 'line', x: S / 2, y: 1010, width: 880, height: 10, stroke: { width: 2, color: '#8a7a5a' } }),
     ],
   },
+  {
+    id: 'mood-chill',
+    category: 'mood',
+    label: 'Chill',
+    description: 'Soft sky blue, gentle waves',
+    canvas: canvas({ background: { kind: 'gradient', from: '#a1c4fd', to: '#c2e9fb', angle: 90 }, grain: { enabled: true, amount: 0.12 } }),
+    slots: [{ x: 540, y: 470, width: 560, height: 560, rotation: 0, style: { cornerRadius: 120, stroke: { color: '#ffffff', width: 10 }, adjustments: { saturation: -0.15 } } }],
+    items: [
+      draw('Waves', [95, 125, 155].map((y) => pen(wave(220, 860, y, 9, 160), '#ffffff', 7, 0.75))),
+      PHOTOS,
+      text('title', { text: 'chill vibes', name: 'Title', fontFamily: FONT_SANS, fontStyle: 'normal', fontSizePct: 0.1, color: '#ffffff', letterSpacing: 6, align: 'center', x: S / 2, y: 870, width: 1040, shadow: true }),
+      text('kicker', { text: 'slow mornings · soft songs', name: 'Kicker', fontFamily: FONT_MONO, fontStyle: 'normal', fontSizePct: 0.024, color: '#3d5a80', letterSpacing: 3, align: 'center', x: S / 2, y: 975, width: 900 }),
+    ],
+  },
+  {
+    id: 'mood-hype',
+    category: 'mood',
+    label: 'Hype',
+    description: 'Loud yellow, a lightning bolt, max energy',
+    canvas: canvas({ background: solid('#ffe600'), grain: { enabled: true, amount: 0.15 } }),
+    slots: [{ x: 520, y: 450, width: 700, height: 700, rotation: -8, style: { stroke: { color: '#111111', width: 16 }, adjustments: { contrast: 40, saturation: 0.3 } } }],
+    items: [
+      PHOTOS,
+      draw('Bolt', [pen([900, 60, 820, 230], '#111111', 26), pen([820, 230, 905, 230], '#111111', 26), pen([905, 230, 800, 410], '#111111', 26)]),
+      text('kicker', { text: 'GYM · RUN · GO', name: 'Kicker', fontFamily: FONT_MONO, fontStyle: 'bold', fontSizePct: 0.03, color: '#111111', letterSpacing: 4, align: 'left', x: 300, y: 60, width: 520 }),
+      text('title', { text: 'HYPE MODE', name: 'Title', fontFamily: FONT_CONDENSED, fontStyle: 'normal', fontSizePct: 0.16, color: '#111111', letterSpacing: 2, align: 'center', x: S / 2, y: 955, width: 1060, rotation: -4 }),
+    ],
+  },
+  {
+    id: 'mood-rainy',
+    category: 'mood',
+    label: 'Rainy Day',
+    description: 'Blue-grey, rain streaks, quiet serif',
+    canvas: canvas({ background: { kind: 'gradient', from: '#5d6d7e', to: '#2c3e50', angle: 90 }, grain: { enabled: true, amount: 0.25 } }),
+    slots: [{ x: 540, y: 460, width: 640, height: 640, rotation: 0, style: { cornerRadius: 8, adjustments: { grayscale: true, contrast: -10 } } }],
+    items: [
+      PHOTOS,
+      shape({ name: 'Blue wash', shape: 'rect', x: 540, y: 460, width: 640, height: 640, cornerRadius: 8, fill: '#7fa7d1', fillEnabled: true, blendMode: 'multiply', stroke: NO_STROKE }),
+      draw('Rain', rain(17, 70, '#dfe9f3')),
+      text('title', { text: 'rainy thoughts', name: 'Title', fontFamily: FONT_SERIF, fontStyle: 'italic', fontSizePct: 0.085, color: '#eef3f8', align: 'center', x: S / 2, y: 885, width: 1000 }),
+      text('kicker', { text: 'FOR GREY AFTERNOONS', name: 'Kicker', fontFamily: FONT_SANS, fontStyle: 'normal', fontSizePct: 0.024, color: '#b8c7d6', letterSpacing: 8, align: 'center', x: S / 2, y: 980, width: 900 }),
+    ],
+  },
+  {
+    id: 'mood-love',
+    category: 'mood',
+    label: 'Love',
+    description: 'Blush pink, hand-drawn hearts',
+    canvas: canvas({ background: solid('#ffd6e0'), grain: { enabled: true, amount: 0.1 } }),
+    slots: [{ x: 540, y: 450, width: 520, height: 520, rotation: 0, style: { cornerRadius: 'circle', stroke: { color: '#ff4d6d', width: 12 } } }],
+    items: [
+      draw('Hearts', [
+        pen(heart(170, 170, 110), '#ff4d6d', 10),
+        pen(heart(910, 150, 80), '#ff8fab', 9),
+        pen(heart(150, 690, 70), '#ff8fab', 9),
+        pen(heart(925, 660, 120), '#ff4d6d', 10),
+        pen(heart(860, 400, 50), '#c9184a', 8),
+      ]),
+      PHOTOS,
+      text('title', { text: 'lovesick', name: 'Title', fontFamily: FONT_SERIF, fontStyle: 'italic bold', fontSizePct: 0.11, color: '#c9184a', align: 'center', x: S / 2, y: 865, width: 1000 }),
+      text('kicker', { text: 'songs about you', name: 'Kicker', fontFamily: FONT_HAND, fontStyle: 'normal', fontSizePct: 0.045, color: '#ff4d6d', align: 'center', x: S / 2, y: 980, width: 900 }),
+    ],
+  },
+  {
+    id: 'mood-sunshine',
+    category: 'mood',
+    label: 'Sunshine',
+    description: 'Your photo as a sun, rays all around',
+    canvas: canvas({ background: { kind: 'gradient', from: '#ffe66d', to: '#ffb703', angle: 90 }, grain: { enabled: true, amount: 0.12 } }),
+    slots: [{ x: 540, y: 440, width: 500, height: 500, rotation: 0, style: { cornerRadius: 'circle', stroke: { color: '#ffffff', width: 14 } } }],
+    items: [
+      draw(
+        'Rays',
+        Array.from({ length: 16 }, (_, i) => {
+          const a = ((i * 22.5 + 11) * Math.PI) / 180;
+          return pen([540 + Math.cos(a) * 300, 440 + Math.sin(a) * 300, 540 + Math.cos(a) * 375, 440 + Math.sin(a) * 375], '#fb8500', 22);
+        }),
+      ),
+      PHOTOS,
+      text('title', { text: 'GOOD DAYS', name: 'Title', fontFamily: FONT_HEAVY, fontStyle: 'bold', fontSizePct: 0.1, color: '#9a3412', letterSpacing: 4, align: 'center', x: S / 2, y: 885, width: 1040 }),
+      text('kicker', { text: 'sunny side up', name: 'Kicker', fontFamily: FONT_HAND, fontStyle: 'normal', fontSizePct: 0.045, color: '#c2410c', align: 'center', x: S / 2, y: 985, width: 900 }),
+    ],
+  },
+  {
+    id: 'mood-dreamy',
+    category: 'mood',
+    label: 'Dreamy',
+    description: 'Lilac haze, an arched photo, sparkles',
+    canvas: canvas({ background: { kind: 'gradient', from: '#cdb4db', to: '#ffafcc', angle: 135 }, grain: { enabled: true, amount: 0.2 } }),
+    slots: [{ x: 540, y: 440, width: 460, height: 600, rotation: 0, style: { cornerRadius: 230, stroke: { color: '#ffffff', width: 8 }, adjustments: { saturation: -0.2, brightness: 0.05 } } }],
+    items: [
+      shape({ name: 'Haze', shape: 'ellipse', x: 280, y: 300, width: 620, height: 620, fill: '#ffffff', fillEnabled: true, opacity: 0.22, stroke: NO_STROKE }),
+      shape({ name: 'Haze', shape: 'ellipse', x: 820, y: 640, width: 520, height: 520, fill: '#ffffff', fillEnabled: true, opacity: 0.18, stroke: NO_STROKE }),
+      PHOTOS,
+      draw('Sparkles', [...burst(190, 190, 45, '#ffffff'), ...burst(890, 230, 34, '#ffffff'), ...burst(170, 690, 30, '#ffffff'), ...burst(900, 640, 40, '#ffffff')]),
+      text('title', { text: 'daydream', name: 'Title', fontFamily: FONT_SERIF, fontStyle: 'italic', fontSizePct: 0.1, color: '#5a3e85', align: 'center', x: S / 2, y: 875, width: 1000 }),
+      text('kicker', { text: 'float away for a while', name: 'Kicker', fontFamily: FONT_HAND, fontStyle: 'normal', fontSizePct: 0.04, color: '#7b5ea7', align: 'center', x: S / 2, y: 980, width: 900 }),
+    ],
+  },
+  {
+    id: 'mood-nostalgia',
+    category: 'mood',
+    label: 'Nostalgia',
+    description: 'Faded print with an orange date stamp',
+    canvas: canvas({ background: solid('#e9dcc5'), grain: { enabled: true, amount: 0.35 }, tint: { enabled: true, color: '#b07d48', amount: 0.25 } }),
+    slots: [{ x: 540, y: 420, width: 700, height: 520, rotation: 2, style: { stroke: { color: '#f7f1e3', width: 26 }, shadow: true, adjustments: { saturation: -0.4, contrast: -10 } } }],
+    items: [
+      PHOTOS,
+      text('body', { text: "'98 8 14", name: 'Date stamp', fontFamily: FONT_MONO, fontStyle: 'bold', fontSizePct: 0.04, color: '#ff7b00', align: 'right', x: 745, y: 625, width: 300, rotation: 2 }),
+      text('title', { text: 'the good old days', name: 'Title', fontFamily: FONT_HAND, fontStyle: 'normal', fontSizePct: 0.068, color: '#4a3728', align: 'center', x: S / 2, y: 860, width: 1000 }),
+      text('kicker', { text: 'MEMORY LANE', name: 'Kicker', fontFamily: FONT_SANS, fontStyle: 'bold', fontSizePct: 0.024, color: '#7a6450', letterSpacing: 10, align: 'center', x: S / 2, y: 975, width: 900 }),
+    ],
+  },
+  {
+    id: 'mood-focus',
+    category: 'mood',
+    label: 'Focus',
+    description: 'Graph paper calm, mono type',
+    canvas: canvas({ background: solid('#f1f1ee') }),
+    slots: [{ x: 540, y: 405, width: 450, height: 450, rotation: 0, style: { adjustments: { grayscale: true } } }],
+    items: [
+      draw('Grid', [...Array.from({ length: 11 }, (_, i) => pen([90 + i * 90, 0, 90 + i * 90, S], '#dcdcd6', 2)), ...Array.from({ length: 11 }, (_, i) => pen([0, 90 + i * 90, S, 90 + i * 90], '#dcdcd6', 2))]),
+      PHOTOS,
+      text('title', { text: 'focus mode', name: 'Title', fontFamily: FONT_MONO, fontStyle: 'bold', fontSizePct: 0.075, color: '#111111', letterSpacing: 4, align: 'center', x: S / 2, y: 765, width: 1000 }),
+      text('kicker', { text: 'no lyrics · 2 hours', name: 'Kicker', fontFamily: FONT_MONO, fontStyle: 'normal', fontSizePct: 0.026, color: '#777777', letterSpacing: 2, align: 'center', x: S / 2, y: 850, width: 900 }),
+      shape({ name: 'Dot', shape: 'ellipse', x: 540, y: 965, width: 26, height: 26, fill: '#111111', fillEnabled: true, stroke: NO_STROKE }),
+    ],
+  },
+  {
+    id: 'y2k',
+    category: 'style',
+    label: 'Y2K',
+    description: 'Holographic pastels, glossy frame, star sparkles',
+    canvas: canvas({ background: { kind: 'gradient', from: '#a8edea', to: '#fed6e3', angle: 45 }, grain: { enabled: true, amount: 0.1 } }),
+    slots: [{ x: 540, y: 450, width: 560, height: 560, rotation: 0, style: { cornerRadius: 80, stroke: { color: '#ffffff', width: 16 }, shadow: true, adjustments: { saturation: 0.2 } } }],
+    items: [
+      scatter('Bubbles', 9, 14, (x, y) => outside(540, 450, 380)(x, y) || y > 760, (x, y, r) => dot(x, y, 14 + Math.round(r() * 16), '#ffffff', 0.7)),
+      PHOTOS,
+      draw('Stars', [...burst(170, 170, 80, '#ffffff'), ...burst(910, 230, 60, '#c77dff'), ...burst(900, 690, 46, '#ffffff'), ...burst(160, 700, 40, '#ff4fa3')]),
+      text('title', { text: 'CYBER CRUSH', name: 'Title', fontFamily: FONT_HEAVY, fontStyle: 'italic bold', fontSizePct: 0.09, color: '#7b2cbf', letterSpacing: 2, align: 'center', x: S / 2, y: 880, width: 1060 }),
+      text('kicker', { text: '2000s pop · burned CD', name: 'Kicker', fontFamily: FONT_MONO, fontStyle: 'bold', fontSizePct: 0.026, color: '#ff4fa3', letterSpacing: 3, align: 'center', x: S / 2, y: 980, width: 900 }),
+    ],
+  },
+  {
+    id: 'swiss',
+    category: 'style',
+    label: 'Swiss Poster',
+    description: 'Red circle, grid, big numerals',
+    canvas: canvas({ background: solid('#f2f2f2') }),
+    slots: [{ x: 300, y: 520, width: 440, height: 600, rotation: 0, style: { adjustments: { grayscale: true, contrast: 20 } } }],
+    items: [
+      shape({ name: 'Circle', shape: 'ellipse', x: 760, y: 360, width: 560, height: 560, fill: '#e63027', fillEnabled: true, stroke: NO_STROKE }),
+      PHOTOS,
+      shape({ name: 'Rule', shape: 'line', x: 300, y: 190, width: 440, height: 10, stroke: { width: 3, color: '#111111' } }),
+      text('kicker', { text: 'VOL. 01 — 2026', name: 'Kicker', fontFamily: FONT_SANS, fontStyle: 'bold', fontSizePct: 0.022, color: '#e63027', letterSpacing: 4, align: 'left', x: 300, y: 150, width: 440 }),
+      text('body', { text: '01', name: 'Numerals', fontFamily: FONT_HEAVY, fontStyle: 'bold', fontSizePct: 0.26, color: '#111111', letterSpacing: -8, lineHeight: 0.9, align: 'right', x: 820, y: 770, width: 420 }),
+      text('title', { text: 'SOUND\nSTUDIES', name: 'Title', fontFamily: FONT_SANS, fontStyle: 'bold', fontSizePct: 0.06, color: '#111111', lineHeight: 1, align: 'left', x: 330, y: 950, width: 500 }),
+    ],
+  },
+  {
+    id: 'scrapbook',
+    category: 'style',
+    label: 'Scrapbook',
+    description: 'Four taped photos, paper scraps, doodles',
+    canvas: canvas({ background: solid('#efe6d8'), grain: { enabled: true, amount: 0.3 } }),
+    slots: [
+      { x: 300, y: 290, width: 380, height: 300, rotation: -6, style: { stroke: { color: '#ffffff', width: 14 }, shadow: true } },
+      { x: 780, y: 300, width: 340, height: 340, rotation: 5, style: { stroke: { color: '#ffffff', width: 14 }, shadow: true } },
+      { x: 290, y: 740, width: 340, height: 340, rotation: 4, style: { stroke: { color: '#ffffff', width: 14 }, shadow: true } },
+      { x: 770, y: 750, width: 380, height: 300, rotation: -3, style: { stroke: { color: '#ffffff', width: 14 }, shadow: true } },
+    ],
+    items: [
+      shape({ name: 'Scrap', shape: 'rect', x: 330, y: 300, width: 440, height: 360, rotation: 4, fill: '#fcd5ce', fillEnabled: true, stroke: NO_STROKE }),
+      shape({ name: 'Scrap', shape: 'rect', x: 760, y: 730, width: 440, height: 360, rotation: -7, fill: '#d8e2dc', fillEnabled: true, stroke: NO_STROKE }),
+      PHOTOS,
+      ...[
+        [300, 135, -10],
+        [780, 125, 8],
+        [290, 565, 6],
+        [770, 600, -6],
+      ].map(([x, y, rotation]) => shape({ name: 'Tape', shape: 'rect', x, y, width: 150, height: 44, rotation, fill: '#f4ecd0', fillEnabled: true, opacity: 0.85, stroke: NO_STROKE })),
+      shape({ name: 'Label', shape: 'rect', x: 540, y: 525, width: 500, height: 110, rotation: -3, fill: '#fffaf0', fillEnabled: true, shadow: true, stroke: NO_STROKE }),
+      text('title', { text: 'our summer', name: 'Title', fontFamily: FONT_HAND, fontStyle: 'bold', fontSizePct: 0.06, color: '#3d405b', align: 'center', x: 540, y: 525, width: 480, rotation: -3 }),
+      draw('Doodles', [pen(heart(560, 125, 50), '#e07a5f', 7), pen(heart(980, 520, 40), '#e07a5f', 6)]),
+      text('kicker', { text: 'a collection of little things', name: 'Kicker', fontFamily: FONT_HAND, fontStyle: 'normal', fontSizePct: 0.034, color: '#3d405b', align: 'center', x: S / 2, y: 1020, width: 900 }),
+    ],
+  },
+  {
+    id: 'riso',
+    category: 'style',
+    label: 'Risograph',
+    description: 'Two-ink overprint, pink and blue',
+    canvas: canvas({ background: solid('#f4efe4'), grain: { enabled: true, amount: 0.45 } }),
+    slots: [{ x: 500, y: 450, width: 600, height: 600, rotation: 0, style: { adjustments: { grayscale: true, contrast: 30 } } }],
+    items: [
+      shape({ name: 'Blue circle', shape: 'ellipse', x: 690, y: 560, width: 560, height: 560, fill: '#0078bf', fillEnabled: true, stroke: NO_STROKE }),
+      PHOTOS,
+      shape({ name: 'Pink ink', shape: 'rect', x: 500, y: 450, width: 600, height: 600, fill: '#ff48b0', fillEnabled: true, blendMode: 'multiply', stroke: NO_STROKE }),
+      text('kicker', { text: '2-colour edition', name: 'Kicker', fontFamily: FONT_MONO, fontStyle: 'bold', fontSizePct: 0.026, color: '#ff48b0', letterSpacing: 2, align: 'left', x: 450, y: 80, width: 700 }),
+      text('title', { text: 'PRINT\nCLUB', name: 'Title', fontFamily: FONT_CONDENSED, fontStyle: 'normal', fontSizePct: 0.15, color: '#0078bf', lineHeight: 0.92, align: 'left', x: 560, y: 900, width: 920, blendMode: 'multiply' }),
+    ],
+  },
+  {
+    id: 'newspaper',
+    category: 'style',
+    label: 'Newspaper',
+    description: 'Masthead, headline, columns of type',
+    canvas: canvas({ background: solid('#f3efe6'), grain: { enabled: true, amount: 0.2 } }),
+    slots: [{ x: 540, y: 520, width: 1000, height: 540, rotation: 0, style: { adjustments: { grayscale: true, contrast: 15 } } }],
+    items: [
+      text('title', { text: 'THE DAILY MIX', name: 'Masthead', fontFamily: FONT_SERIF, fontStyle: 'bold', fontSizePct: 0.085, color: '#111111', letterSpacing: 2, align: 'center', x: S / 2, y: 105, width: 1040 }),
+      shape({ name: 'Rule', shape: 'line', x: S / 2, y: 175, width: 1000, height: 10, stroke: { width: 4, color: '#111111' } }),
+      shape({ name: 'Rule', shape: 'line', x: S / 2, y: 225, width: 1000, height: 10, stroke: { width: 2, color: '#111111' } }),
+      text('kicker', { text: 'VOL. XII · SUNDAY EDITION · 2026', name: 'Dateline', fontFamily: FONT_MONO, fontStyle: 'normal', fontSizePct: 0.018, color: '#111111', letterSpacing: 3, align: 'center', x: S / 2, y: 200, width: 1000 }),
+      PHOTOS,
+      text('body', { text: 'EXTRA! NEW SONGS DROP', name: 'Headline', fontFamily: FONT_SERIF, fontStyle: 'bold', fontSizePct: 0.06, color: '#111111', align: 'left', x: S / 2, y: 862, width: 1000 }),
+      draw(
+        'Columns',
+        [0, 1].flatMap((col) => Array.from({ length: 5 }, (_, i) => pen([40 + col * 520, 935 + i * 24, (i === 4 ? 340 : 500) + col * 520, 935 + i * 24], '#9a958c', 7))),
+      ),
+    ],
+  },
 ];
 
+let userTemplates: readonly Template[] = [];
+
+/** The user's saved templates, so slots and lookups work for them like built-in ones. */
+export function setUserTemplates(list: readonly Template[]): void {
+  userTemplates = list;
+}
+
 export function templateById(id: string): Template | undefined {
-  return TEMPLATES.find((t) => t.id === id);
+  return TEMPLATES.find((t) => t.id === id) ?? userTemplates.find((t) => t.id === id);
 }
 
 /**
@@ -816,7 +1087,10 @@ export function photoInsertIndex(id: SlotLayoutId, layers: readonly Layer[]): nu
 
 /** Slots for a photo layout or a template. */
 export function slotsFor(id: SlotLayoutId): Slot[] {
-  return templateById(id)?.slots ?? layoutSlots(id as LayoutId);
+  const t = templateById(id);
+  if (t) return t.slots;
+  // A deleted saved template (or anything unknown) simply has no slots.
+  return LAYOUTS.some((l) => l.id === id) ? layoutSlots(id as LayoutId) : [];
 }
 
 export interface BuiltTemplate {
@@ -860,7 +1134,7 @@ export function buildTemplate(template: Template, doc: Project, fit: (t: TextLay
     } else if (item.kind === 'shape') {
       layers.push(createShapeLayer(item.props));
     } else if (item.kind === 'drawing') {
-      layers.push({ ...createDrawingLayer(), name: item.name, strokes: item.strokes, decoration: true });
+      layers.push({ ...createDrawingLayer(), ...item.props, name: item.name, strokes: item.strokes, decoration: true });
     } else {
       const t = createTextLayer({ ...item.props, text: carried[item.role] ?? item.props.text ?? 'PLAYLIST' });
       layers.push({ ...t, height: fit(t) });

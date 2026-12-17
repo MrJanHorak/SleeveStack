@@ -9,6 +9,7 @@ import { HelpDialog } from './components/HelpDialog';
 import { SpotifyPreviewRail } from './components/SpotifyPreviewRail';
 import { StartScreen } from './components/StartScreen';
 import { TemplateGallery } from './components/TemplateGallery';
+import { useSavedTemplates } from './hooks/useSavedTemplates';
 import { Toolbar } from './components/Toolbar';
 import { useImageImport } from './hooks/useImageImport';
 import { isTypingTarget, useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
@@ -54,6 +55,7 @@ function Workspace() {
   const compact = useCompactLayout();
   const [sheet, setSheet] = useState<SheetTab | null>('layers');
   const [galleryOpen, setGalleryOpen] = useState(false);
+  const savedTemplates = useSavedTemplates();
   const [helpOpen, setHelpOpen] = useState(false);
   const { dispatch } = useEditor();
   useKeyboardShortcuts();
@@ -134,7 +136,7 @@ function Workspace() {
         savedAt={persistence.savedAt}
         onExportBackup={() => void persistence.exportBackup()}
         onImportBackup={(f) => void persistence.importBackup(f)}
-        onClearLocalData={() => void persistence.clearAll()}
+        onClearLocalData={() => void persistence.clearAll().then(savedTemplates.reload)}
         onOpenTemplates={() => setGalleryOpen(true)}
         onOpenHelp={() => setHelpOpen(true)}
       />
@@ -217,7 +219,7 @@ function Workspace() {
         </div>
       )}
 
-      {galleryOpen && <TemplateGallery onClose={() => setGalleryOpen(false)} />}
+      {galleryOpen && <TemplateGallery onClose={() => setGalleryOpen(false)} saved={savedTemplates} />}
       {helpOpen && <HelpDialog touch={window.matchMedia('(pointer: coarse)').matches} onClose={() => setHelpOpen(false)} onOpenTemplates={() => setGalleryOpen(true)} />}
       {exportOpen && <ExportDialog stageRef={stageRef} projectName={state.doc.name} onClose={() => setExportOpen(false)} />}
     </div>
