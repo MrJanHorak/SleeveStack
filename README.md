@@ -99,6 +99,10 @@ JPG or PNG at 640, 1080, 2000 or 3000 px square. JPGs automatically step down in
 they're under Spotify's 4 MB limit. If a PNG is too big, SleeveStack offers an optimized JPG
 instead. Selection handles, guides and placeholders never appear in the exported file.
 
+**Series:** the Series tab exports one design as a set of covers, one per line of a list, each
+with that line as the chosen text layer's text (`{n}`, `{nn}` and `{total}` fill in numbers).
+They download as one `.zip` of numbered files. The design itself isn't changed.
+
 ![Export dialog showing a 3000 × 3000 JPG at 1.59 MB](docs/screenshots/export.png)
 
 ## Your data stays on your device
@@ -171,4 +175,4 @@ notes and the rules contributors must keep (coordinate system, export, privacy, 
 
 ## Roadmap
 
-- Batch export: one design as a numbered series of covers.
+Everything planned so far is built. Ideas welcome.

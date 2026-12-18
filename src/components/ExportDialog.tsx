@@ -3,6 +3,7 @@ import { AlertTriangle, CheckCircle2, Download, Loader2, X } from 'lucide-react'
 import { useState, type RefObject } from 'react';
 import { EXPORT_SIZES, type ExportFormat, type ExportOptions, type ExportSize } from '../types/project';
 import { SPOTIFY_MAX_BYTES, downloadBlob, exportCover, exportFileName, formatBytes, type ExportResult } from '../utils/exportCover';
+import { SeriesExport } from './SeriesExport';
 
 const SIZE_LABEL: Record<ExportSize, string> = {
   1080: 'Recommended',
@@ -22,6 +23,7 @@ export function ExportDialog({ stageRef, projectName, onClose }: { stageRef: Ref
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<Verified | null>(null);
+  const [mode, setMode] = useState<'single' | 'series'>('single');
 
   const run = async (o: ExportOptions) => {
     const stage = stageRef.current;
@@ -60,6 +62,30 @@ export function ExportDialog({ stageRef, projectName, onClose }: { stageRef: Ref
           </button>
         </div>
 
+        <div className="mb-4 grid grid-cols-2 gap-1 rounded-lg bg-black/25 p-1 text-sm" role="tablist" aria-label="Export mode">
+          {(
+            [
+              ['single', 'Single cover'],
+              ['series', 'Series'],
+            ] as const
+          ).map(([m, label]) => (
+            <button
+              key={m}
+              role="tab"
+              aria-selected={mode === m}
+              className={`rounded-md px-3 py-1.5 transition ${mode === m ? 'bg-white/10 text-white' : 'text-neutral-400 hover:text-white'}`}
+              onClick={() => setMode(m)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {mode === 'series' && (
+          <p className="mb-4 text-xs leading-relaxed text-neutral-400">
+            Same design, a different title on each cover — volumes, episodes, one per month. Downloads one .zip.
+          </p>
+        )}
+
         <p className="label mb-2">Format</p>
         <div className="mb-4 grid grid-cols-2 gap-2">
           {(['jpeg', 'png'] as ExportFormat[]).map((f) => (
@@ -82,7 +108,9 @@ export function ExportDialog({ stageRef, projectName, onClose }: { stageRef: Ref
           ))}
         </div>
 
-        {result && (
+        {mode === 'series' && <SeriesExport stageRef={stageRef} opts={opts} projectName={projectName} />}
+
+        {mode === 'single' && result && (
           <div className={`mb-4 rounded-lg border p-3 text-sm ${result.overLimit ? 'border-amber-500/40 bg-amber-500/10' : 'border-[#1ed760]/30 bg-[#1ed760]/5'}`}>
             <div className="flex items-center gap-2 font-medium">
               {result.overLimit ? <AlertTriangle size={16} className="text-amber-400" /> : <CheckCircle2 size={16} className="text-[#1ed760]" />}
@@ -125,12 +153,14 @@ export function ExportDialog({ stageRef, projectName, onClose }: { stageRef: Ref
             )}
           </div>
         )}
-        {error && <p className="mb-4 text-sm text-red-400">{error}</p>}
+        {mode === 'single' && error && <p className="mb-4 text-sm text-red-400">{error}</p>}
 
-        <button className="btn-primary w-full justify-center py-2.5" disabled={busy} onClick={() => run(opts)}>
-          {busy ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
-          {busy ? 'Rendering…' : `Export ${opts.format === 'jpeg' ? 'JPG' : 'PNG'} · ${opts.size}px`}
-        </button>
+        {mode === 'single' && (
+          <button className="btn-primary w-full justify-center py-2.5" disabled={busy} onClick={() => run(opts)}>
+            {busy ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
+            {busy ? 'Rendering…' : `Export ${opts.format === 'jpeg' ? 'JPG' : 'PNG'} · ${opts.size}px`}
+          </button>
+        )}
         <p className="mt-3 text-center text-xs text-neutral-500">Rendered on this device. Nothing is uploaded.</p>
       </div>
     </div>

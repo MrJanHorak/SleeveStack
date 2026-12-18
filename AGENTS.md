@@ -27,7 +27,7 @@ src/state/editorStore.ts  Pure reducer + snapshot undo/redo (HISTORY_LIMIT); sel
 src/state/factories.ts    Layer/project constructors, ids. editorContext.ts: React context + useEditor().
 src/state/assetCache.ts   Runtime Map<assetId, {blob, ImageBitmap, thumbUrl}>. Never serialized.
 src/utils/imageLoader.ts  File → EXIF-oriented ImageBitmap (long edge ≤ 4096) + thumbnail.
-src/utils/exportCover.ts  Stage → exact N×N canvas → JPG/PNG under 4 MB. Tested.
+src/utils/exportCover.ts  Stage → exact N×N canvas → JPG/PNG under 4 MB. series.ts = one cover per line → zip. Tested.
 src/utils/cropMath.ts     Pure no-stretch crop math (normalized crop windows). Tested.
 src/utils/snapping.ts     Pure snap math (move + resize edges). shapeGeometry.ts = stamp points; gradient.ts. Tested.
 src/utils/layouts.ts      Photo-layout slots + placeInSlot (no-stretch, slot styles). Tested.
@@ -96,4 +96,4 @@ Shift while rotating = 15° steps · Alt while dragging = no snapping · B draw 
   pinch-zoom/two-finger pan in `CanvasStage`, `(pointer: coarse)` touch sizing in `index.css`.
 - Phase 6 ✅ shapes + stamps/gradients, bundled fonts, resize snapping, 111 templates + gallery, photo/canvas effects, user-saved templates, readability check, StartScreen/sample art, HelpDialog.
   Template confetti/snow = one `DrawingLayer` with `decoration: true` (replaced by the next template).
-- Multi-select ✅ (`utils/align.ts`; group drag/transform ends batch into one history entry). Next: series export.
+- Multi-select ✅ (`utils/align.ts`; group drag/transform ends batch into one history entry). Series export ✅ (SeriesExport: transient text edit → render → `revert`).
