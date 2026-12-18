@@ -82,6 +82,9 @@ shortcut and touch gesture, and where your data lives.
   it and how tall it is in the 48 px library row, with a tip when it won't read.
 - **Snapping and guides:** snap to the centre, the edges, an optional safe zone and other
   layers, both while moving and while resizing. Hold Alt to drag or resize freely.
+- **Select several layers:** Shift-click (or Ctrl/Cmd-click), drag a box on empty canvas, or
+  Ctrl+A. Move, resize, rotate, nudge, restack, duplicate or delete them together, and align
+  or space them evenly. With one layer selected, the align buttons align it to the canvas.
 - **Undo/redo** for every change (Ctrl+Z / Ctrl+Shift+Z).
 
 ![The template gallery's Music tab: Mixtape, Vinyl, Neon Tape, J-Card, Record Sleeve and Picture Disc](docs/screenshots/templates.jpg)
@@ -116,6 +119,7 @@ instead. Selection handles, guides and placeholders never appear in the exported
 |---|---|
 | Undo / redo | Ctrl/Cmd+Z · Ctrl/Cmd+Shift+Z or Ctrl+Y |
 | Delete · duplicate | Delete/Backspace · Ctrl/Cmd+D |
+| Add to / remove from selection · select all | Shift-click or Ctrl/Cmd-click · Ctrl/Cmd+A |
 | Nudge | Arrows (1 px) · Shift+Arrows (10 px) |
 | Send backward / bring forward | `[` / `]` |
 | Crop a photo · edit text · draw on a drawing | Enter or double-click |
@@ -167,5 +171,4 @@ notes and the rules contributors must keep (coordinate system, export, privacy, 
 
 ## Roadmap
 
-- Snapping while resizing, not only while moving.
-- Bundled open-licence fonts, so backups look the same on every computer.
+- Batch export: one design as a numbered series of covers.

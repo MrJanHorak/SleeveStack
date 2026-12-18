@@ -4,7 +4,7 @@
  */
 import { useEffect, useRef } from 'react';
 import { useEditor } from '../state/editorContext';
-import type { EditorState } from '../state/editorStore';
+import { selectedLayers, type EditorState } from '../state/editorStore';
 import { MAX_BRUSH, MIN_BRUSH } from '../utils/drawing';
 
 export function isTypingTarget(t: EventTarget | null): boolean {
@@ -80,17 +80,33 @@ export function useKeyboardShortcuts(): void {
         dispatch({ type: 'select', id: null });
         return;
       }
+      if (mod && key === 'a') {
+        e.preventDefault();
+        dispatch({ type: 'selectMany', ids: s.doc.layers.filter((l) => l.visible && !l.locked).map((l) => l.id) });
+        return;
+      }
       if (!layer) return;
+      const group = selectedLayers(s);
+      const multi = group.length > 1;
 
       if (mod && key === 'd') {
         e.preventDefault();
-        dispatch({ type: 'duplicateLayer', id: layer.id });
+        dispatch({ type: 'duplicateLayers', ids: s.selectedIds });
       } else if (e.key === 'Delete' || e.key === 'Backspace') {
         e.preventDefault();
-        if (!layer.locked) dispatch({ type: 'deleteLayer', id: layer.id });
+        const ids = group.filter((l) => !l.locked).map((l) => l.id);
+        if (ids.length) dispatch({ type: 'deleteLayers', ids });
       } else if (e.key === '[' || e.key === ']') {
         e.preventDefault();
-        dispatch({ type: 'zOrder', id: layer.id, op: e.key === ']' ? 'forward' : 'backward' });
+        dispatch({ type: 'zOrder', ids: s.selectedIds, op: e.key === ']' ? 'forward' : 'backward' });
+      } else if (multi && e.key in ARROWS && !mod) {
+        e.preventDefault();
+        const [dx, dy] = ARROWS[e.key];
+        const step = e.shiftKey ? 10 : 1;
+        const patches = group.filter((l) => !l.locked).map((l) => ({ id: l.id, patch: { x: l.x + dx * step, y: l.y + dy * step } }));
+        if (patches.length) dispatch({ type: 'updateLayers', patches, commit: false });
+      } else if (multi) {
+        return;
       } else if (e.key === 'Enter' && layer.type === 'image') {
         e.preventDefault();
         dispatch({ type: 'enterCrop', id: layer.id });

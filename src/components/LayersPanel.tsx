@@ -35,7 +35,7 @@ function LayerRow({ layer }: { layer: Layer }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(layer.name);
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: layer.id, disabled: editing });
-  const active = layer.id === state.selectedId;
+  const active = state.selectedIds.includes(layer.id);
 
   const commitName = () => {
     const name = draft.trim();
@@ -53,7 +53,17 @@ function LayerRow({ layer }: { layer: Layer }) {
       className={`group relative flex cursor-grab items-center gap-1.5 rounded-md py-1 pr-1 pl-0.5 outline-none select-none active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-[#1ed760] ${
         active ? 'bg-[#1ed760]/12 ring-1 ring-[#1ed760]/40' : 'hover:bg-white/5'
       } ${isDragging ? 'z-10 bg-[#2a2e34] shadow-xl' : ''} ${layer.visible ? '' : 'opacity-50'}`}
-      onClick={() => dispatch({ type: 'select', id: layer.id })}
+      aria-selected={active}
+      onClick={(e) => {
+        if (e.ctrlKey || e.metaKey) dispatch({ type: 'select', id: layer.id, mode: 'toggle' });
+        else if (e.shiftKey && state.selectedId) {
+          // Range from the primary selection to this row, in panel order.
+          const ids = state.doc.layers.map((l) => l.id);
+          const [a, b] = [ids.indexOf(state.selectedId), ids.indexOf(layer.id)].sort((x, y) => x - y);
+          const range = ids.slice(a, b + 1).filter((id) => id !== state.selectedId);
+          dispatch({ type: 'selectMany', ids: [...range, state.selectedId] });
+        } else dispatch({ type: 'select', id: layer.id });
+      }}
     >
       <GripVertical size={13} className="shrink-0 text-neutral-600 group-hover:text-neutral-400" />
       <Thumb layer={layer} />
@@ -115,7 +125,8 @@ function LayerRow({ layer }: { layer: Layer }) {
 export function LayersPanel() {
   const { state, dispatch } = useEditor();
   const { layers } = state.doc;
-  const selected = layers.find((l) => l.id === state.selectedId);
+  const selected = state.selectedIds.length > 0;
+  const deletable = layers.filter((l) => state.selectedIds.includes(l.id) && !l.locked).map((l) => l.id);
   const topDown = [...layers].reverse();
   const sensors = useSensors(
     // A few px of movement before dragging, so clicks still select.
@@ -134,7 +145,7 @@ export function LayersPanel() {
     <>
       <div className="flex items-center justify-between px-3 pt-3 pb-1">
         <span className="label">Layers</span>
-        <span className="text-[11px] text-neutral-500">{layers.length}</span>
+        <span className="text-[11px] text-neutral-500">{state.selectedIds.length > 1 ? `${state.selectedIds.length} of ${layers.length} selected` : layers.length}</span>
       </div>
 
       <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVertical, restrictToParentElement]} onDragEnd={onDragEnd}>
@@ -157,11 +168,11 @@ export function LayersPanel() {
             ['back', ArrowDownToLine, 'Send to back'],
           ] as const
         ).map(([op, Icon, title]) => (
-          <button key={op} className="icon-btn" title={title} disabled={!selected} onClick={() => selected && dispatch({ type: 'zOrder', id: selected.id, op })}>
+          <button key={op} className="icon-btn" title={title} disabled={!selected} onClick={() => dispatch({ type: 'zOrder', ids: state.selectedIds, op })}>
             <Icon size={15} />
           </button>
         ))}
-        <button className="icon-btn hover:!text-red-400" title="Delete layer (Del)" disabled={!selected} onClick={() => selected && dispatch({ type: 'deleteLayer', id: selected.id })}>
+        <button className="icon-btn hover:!text-red-400" title="Delete (Del)" disabled={!deletable.length} onClick={() => dispatch({ type: 'deleteLayers', ids: deletable })}>
           <Trash2 size={15} />
         </button>
       </div>

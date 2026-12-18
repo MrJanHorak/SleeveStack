@@ -11,6 +11,7 @@
  */
 import { LOGICAL_SIZE, type AssetMeta, type CanvasSettings, type DrawingLayer, type ImageLayer, type Layer, type LayerId, type Project, type ShapeLayer, type TextLayer, type ViewSettings } from '../types/project';
 import { cropCenter, cropZoom, isStretched, makeCrop } from '../utils/cropMath';
+import { alignPatches, distributePatches, type AlignOp, type DistributeAxis } from '../utils/align';
 import { placeInSlot } from '../utils/layouts';
 import { slotsFor, type SlotLayoutId } from '../utils/templates';
 import { createDrawingLayer, createEmptyProject, newId } from './factories';
@@ -32,7 +33,13 @@ export interface EditorState {
   future: Project[];
   /** Doc as it was before an uncommitted (transient) interaction began. */
   pendingBase: Project | null;
+  /** Primary selection (Inspector, crop, draw, Transformer anchor of a single layer). */
   selectedId: LayerId | null;
+  /**
+   * Every selected layer, bottom-first stack order irrelevant. Always contains `selectedId` when
+   * that is set, and is empty when it is not (`normalizeSelection` keeps this true).
+   */
+  selectedIds: LayerId[];
   /** Image layer currently in crop mode (its crop edits form one transient gesture). */
   cropId: LayerId | null;
   /** Drawing layer receiving brush strokes (draw mode). */
@@ -55,10 +62,19 @@ export type EditorAction =
   | { type: 'exitDraw' }
   | { type: 'renameProject'; name: string }
   | { type: 'moveLayer'; fromIndex: number; toIndex: number }
-  | { type: 'zOrder'; id: LayerId; op: ZOrderOp }
+  /** Moves every listed layer, keeping their relative order. */
+  | { type: 'zOrder'; ids: LayerId[]; op: ZOrderOp }
   | { type: 'deleteLayer'; id: LayerId }
+  | { type: 'deleteLayers'; ids: LayerId[] }
   | { type: 'duplicateLayer'; id: LayerId }
-  | { type: 'select'; id: LayerId | null }
+  | { type: 'duplicateLayers'; ids: LayerId[] }
+  /** `toggle` adds/removes `id` from a multi-selection (Shift/Ctrl/Cmd-click). */
+  | { type: 'select'; id: LayerId | null; mode?: 'replace' | 'toggle' }
+  /** Marquee / select all. `add` keeps the current selection. The last id becomes primary. */
+  | { type: 'selectMany'; ids: LayerId[]; add?: boolean }
+  /** Align / distribute the unlocked selected layers (one selected layer aligns to the canvas). */
+  | { type: 'align'; op: AlignOp }
+  | { type: 'distribute'; axis: DistributeAxis }
   | { type: 'undo' }
   | { type: 'redo' }
   | { type: 'loadProject'; doc: Project }
@@ -76,6 +92,7 @@ export function createInitialState(doc: Project = createEmptyProject()): EditorS
     future: [],
     pendingBase: null,
     selectedId: null,
+    selectedIds: [],
     cropId: null,
     drawId: null,
     view: {
@@ -138,17 +155,50 @@ export function moveIndex<T>(arr: readonly T[], from: number, to: number): T[] {
   return next;
 }
 
-function zOrderTarget(op: ZOrderOp, index: number, count: number): number {
-  switch (op) {
-    case 'front':
-      return count - 1;
-    case 'back':
-      return 0;
-    case 'forward':
-      return Math.min(count - 1, index + 1);
-    case 'backward':
-      return Math.max(0, index - 1);
+/**
+ * Restack `ids` (bottom-first array). front/back move the group to the top/bottom keeping its
+ * internal order; forward/backward step each selected layer past its next unselected neighbour.
+ */
+export function zOrderLayers<T extends { id: LayerId }>(layers: readonly T[], ids: readonly LayerId[], op: ZOrderOp): T[] {
+  const set = new Set(ids);
+  const picked = layers.filter((l) => set.has(l.id));
+  if (picked.length === 0) return layers.slice();
+  const rest = layers.filter((l) => !set.has(l.id));
+  if (op === 'front') return [...rest, ...picked];
+  if (op === 'back') return [...picked, ...rest];
+  const next = layers.slice();
+  if (op === 'forward') {
+    for (let i = next.length - 2; i >= 0; i--) {
+      if (set.has(next[i].id) && !set.has(next[i + 1].id)) [next[i], next[i + 1]] = [next[i + 1], next[i]];
+    }
+  } else {
+    for (let i = 1; i < next.length; i++) {
+      if (set.has(next[i].id) && !set.has(next[i - 1].id)) [next[i], next[i - 1]] = [next[i - 1], next[i]];
+    }
   }
+  return next;
+}
+
+const sameOrder = (a: readonly { id: LayerId }[], b: readonly { id: LayerId }[]) => a.every((l, i) => l.id === b[i].id);
+
+/**
+ * Keep `selectedIds` consistent with `selectedId` after any action: drop missing ids, collapse to
+ * the primary in crop/draw mode or when the primary is set outside the multi-selection.
+ */
+export function normalizeSelection(state: EditorState): EditorState {
+  const { selectedId, selectedIds } = state;
+  if (!selectedId) return selectedIds.length ? { ...state, selectedIds: [] } : state;
+  if (state.cropId || state.drawId || !selectedIds.includes(selectedId)) {
+    return selectedIds.length === 1 && selectedIds[0] === selectedId ? state : { ...state, selectedIds: [selectedId] };
+  }
+  const present = selectedIds.filter((id) => state.doc.layers.some((l) => l.id === id));
+  return present.length === selectedIds.length ? state : { ...state, selectedIds: present };
+}
+
+/** Selected layers in stack order (bottom-first). */
+export function selectedLayers(state: EditorState): Layer[] {
+  const set = new Set(state.selectedIds);
+  return state.doc.layers.filter((l) => set.has(l.id));
 }
 
 function keepSelection(state: EditorState): EditorState {
@@ -200,6 +250,32 @@ function quickLayout(doc: Project, layer: Layer, mode: QuickLayout): Partial<Ima
 }
 
 export function editorReducer(state: EditorState, action: EditorAction): EditorState {
+  return normalizeSelection(reduce(state, action));
+}
+
+function duplicateIds(state: EditorState, ids: readonly LayerId[]): EditorState {
+  const set = new Set(ids);
+  const copies: LayerId[] = [];
+  const next: Layer[] = [];
+  for (const src of state.doc.layers) {
+    next.push(src);
+    if (!set.has(src.id)) continue;
+    const copy: Layer = {
+      ...structuredClone(src),
+      id: newId(src.type === 'image' ? 'img' : 'txt'),
+      name: `${src.name} copy`,
+      x: src.x + 24,
+      y: src.y + 24,
+      locked: false,
+    };
+    next.push(copy);
+    copies.push(copy.id);
+  }
+  if (!copies.length) return state;
+  return { ...commitDoc(state, withLayers(state.doc, next)), selectedId: copies[copies.length - 1], selectedIds: copies };
+}
+
+function reduce(state: EditorState, action: EditorAction): EditorState {
   switch (action.type) {
     case 'addLayers': {
       if (action.layers.length === 0) return state;
@@ -210,7 +286,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       layers.splice(at, 0, ...action.layers);
       const doc: Project = { ...state.doc, assets, layers };
       const next = commitDoc(state, doc);
-      return action.select === false ? next : { ...next, selectedId: action.layers[action.layers.length - 1].id };
+      return action.select === false ? next : { ...next, selectedId: action.layers[action.layers.length - 1].id, selectedIds: [action.layers[action.layers.length - 1].id] };
     }
 
     case 'updateLayer':
@@ -236,43 +312,56 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
     }
 
     case 'zOrder': {
-      const layers = state.doc.layers;
-      const index = layers.findIndex((l) => l.id === action.id);
-      if (index < 0) return state;
-      const target = zOrderTarget(action.op, index, layers.length);
-      if (target === index) return state;
-      return commitDoc(state, withLayers(state.doc, moveIndex(layers, index, target)));
+      const layers = zOrderLayers(state.doc.layers, action.ids, action.op);
+      if (sameOrder(layers, state.doc.layers)) return state;
+      return commitDoc(state, withLayers(state.doc, layers));
     }
 
-    case 'deleteLayer': {
-      const layers = state.doc.layers.filter((l) => l.id !== action.id);
+    case 'deleteLayer':
+    case 'deleteLayers': {
+      const ids = new Set(action.type === 'deleteLayer' ? [action.id] : action.ids);
+      const layers = state.doc.layers.filter((l) => !ids.has(l.id));
       if (layers.length === state.doc.layers.length) return state;
-      return keepSelection(commitDoc(state, pruneAssets(withLayers(state.doc, layers))));
+      const s = keepSelection(commitDoc(state, pruneAssets(withLayers(state.doc, layers))));
+      return { ...s, selectedIds: s.selectedIds.filter((id) => !ids.has(id)) };
     }
 
-    case 'duplicateLayer': {
-      const layers = state.doc.layers;
-      const index = layers.findIndex((l) => l.id === action.id);
-      if (index < 0) return state;
-      const src = layers[index];
-      const copy: Layer = {
-        ...structuredClone(src),
-        id: newId(src.type === 'image' ? 'img' : 'txt'),
-        name: `${src.name} copy`,
-        x: src.x + 24,
-        y: src.y + 24,
-        locked: false,
-      };
-      const next = layers.slice();
-      next.splice(index + 1, 0, copy);
-      return { ...commitDoc(state, withLayers(state.doc, next)), selectedId: copy.id };
-    }
+    case 'duplicateLayer':
+      return duplicateIds(state, [action.id]);
+
+    case 'duplicateLayers':
+      return duplicateIds(state, action.ids);
 
     case 'select': {
-      if (state.selectedId === action.id) return state;
+      if (action.mode === 'toggle' && action.id) {
+        if (state.cropId || state.drawId) return state;
+        const id = action.id;
+        if (state.selectedIds.includes(id)) {
+          const rest = state.selectedIds.filter((x) => x !== id);
+          return { ...state, selectedIds: rest, selectedId: state.selectedId === id ? (rest[rest.length - 1] ?? null) : state.selectedId };
+        }
+        return { ...state, selectedIds: [...state.selectedIds, id], selectedId: id };
+      }
+      if (state.selectedId === action.id && state.selectedIds.length <= 1) return state;
       let s = state.cropId && state.cropId !== action.id ? endCrop(state, true) : state;
       if (s.drawId && s.drawId !== action.id) s = endDraw(s);
-      return { ...s, selectedId: action.id };
+      return { ...s, selectedId: action.id, selectedIds: action.id ? [action.id] : [] };
+    }
+
+    case 'selectMany': {
+      const known = new Set(state.doc.layers.map((l) => l.id));
+      const ids = [...(action.add ? state.selectedIds : []), ...action.ids.filter((id) => known.has(id))];
+      const unique = [...new Set(ids)];
+      if (!unique.length && !state.selectedId) return state;
+      const s = endDraw(endCrop(state, true));
+      return { ...s, selectedIds: unique, selectedId: unique[unique.length - 1] ?? null };
+    }
+
+    case 'align':
+    case 'distribute': {
+      const movable = selectedLayers(state).filter((l) => !l.locked);
+      const patches = action.type === 'align' ? alignPatches(movable, action.op) : distributePatches(movable, action.axis);
+      return patches.length ? reduceUpdates(state, patches, true) : state;
     }
 
     case 'revert':

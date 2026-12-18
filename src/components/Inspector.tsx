@@ -9,6 +9,7 @@ import { Slider } from './ui/Slider';
 import { MAX_BRUSH, MIN_BRUSH, recolorStrokes, setMaxStrokeWidth, strokeColors, viewBoxScale } from '../utils/drawing';
 import { depthOf, isOpenShape, SHAPE_DEPTH, SHAPE_SIDES, shapeKindPatch, sidesOf } from '../utils/shapeGeometry';
 import { ShapeIcon, SHAPE_KINDS } from './ShapeIcon';
+import { AlignButtons, MultiSection } from './AlignControls';
 
 function useLayerDispatch(layer: Layer) {
   const { dispatch } = useEditor();
@@ -73,6 +74,7 @@ function TransformSection({ layer }: { layer: Layer }) {
           </>
         )}
       </div>
+      {!layer.locked && <AlignButtons />}
     </Section>
   );
 }
@@ -642,6 +644,7 @@ export function Inspector({ part = 'all' }: { part?: 'all' | 'layer' | 'canvas' 
   const { state } = useEditor();
   const layer = state.doc.layers.find((l) => l.id === state.selectedId);
   const cropping = layer && state.cropId === layer.id && layer.type === 'image';
+  const multi = state.selectedIds.length > 1;
 
   return (
     <div>
@@ -651,7 +654,8 @@ export function Inspector({ part = 'all' }: { part?: 'all' | 'layer' | 'canvas' 
         </p>
       )}
       {part !== 'canvas' && cropping && <CropSection layer={layer} />}
-      {part !== 'canvas' && layer && !cropping && (
+      {part !== 'canvas' && multi && <MultiSection />}
+      {part !== 'canvas' && layer && !cropping && !multi && (
         <>
           {layer.type === 'drawing' && state.drawId !== layer.id && layer.strokes.length > 0 && !layer.locked && <InkSection layer={layer} />}
           {layer.type === 'drawing' && <DrawSection layer={layer} />}

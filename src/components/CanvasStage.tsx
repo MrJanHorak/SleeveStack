@@ -12,8 +12,8 @@ import { Maximize, Minus, Plus } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { Group, Layer as KLayer, Rect, Stage, Text as KText, Transformer } from 'react-konva';
 import { useEditor } from '../state/editorContext';
-import type { EditorState } from '../state/editorStore';
-import { LOGICAL_SIZE, type Background } from '../types/project';
+import type { EditorState, LayerPatch } from '../state/editorStore';
+import { LOGICAL_SIZE, type Background, type LayerId } from '../types/project';
 import { linearGradientPoints } from '../utils/gradient';
 import { SAFE_ZONE_INSET, boxTargets, canvasTargets, computeSnap, mergeTargets, snapResize, type Box, type Guide } from '../utils/snapping';
 import { CROP_GHOST_NAME, CropOverlay } from './CropOverlay';
@@ -93,6 +93,17 @@ function logicalRect(node: Konva.Node, stage: Konva.Stage): Box {
   return { x: (r.x - stage.x()) / s, y: (r.y - stage.y()) / s, width: r.width / s, height: r.height / s };
 }
 
+type Marquee = { x0: number; y0: number; x1: number; y1: number; add: boolean };
+
+const overlaps = (a: Box, b: Box) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+const contains = (outer: Box, inner: Box) =>
+  outer.x <= inner.x && outer.y <= inner.y && outer.x + outer.width >= inner.x + inner.width && outer.y + outer.height >= inner.y + inner.height;
+const unionBox = (boxes: Box[]): Box => {
+  const x = Math.min(...boxes.map((b) => b.x));
+  const y = Math.min(...boxes.map((b) => b.y));
+  return { x, y, width: Math.max(...boxes.map((b) => b.x + b.width)) - x, height: Math.max(...boxes.map((b) => b.y + b.height)) - y };
+};
+
 /** Dashed placeholders for a layout starter's empty slots (ui-chrome: never exported). */
 function SlotGuides({ slots, scale }: { slots: Slot[]; scale: number }) {
   return (
@@ -133,7 +144,7 @@ function PasteboardMask({ scale }: { scale: number }) {
 
 export function CanvasStage({ stageRef }: { stageRef: RefObject<Konva.Stage | null> }) {
   const { state, dispatch } = useEditor();
-  const { doc, selectedId, cropId, drawId, view } = state;
+  const { doc, selectedIds, cropId, drawId, view } = state;
   const containerRef = useRef<HTMLDivElement>(null);
   const transformerRef = useRef<Konva.Transformer>(null);
   const [viewport, setViewport] = useState({ width: 640, height: 640 });
@@ -143,6 +154,19 @@ export function CanvasStage({ stageRef }: { stageRef: RefObject<Konva.Stage | nu
   /** Logical point that must stay under the pinch midpoint (screen coords relative to the scroller). */
   const pinchAnchor = useRef<{ lx: number; ly: number; mx: number; my: number } | null>(null);
   const [editingTextId, setEditingTextId] = useState<string | null>(null);
+  /** Rubber-band selection in logical coords (start + current corner). */
+  const [marquee, setMarqueeState] = useState<Marquee | null>(null);
+  const marqueeRef = useRef<Marquee | null>(null);
+  const setMarquee = (m: Marquee | null) => {
+    marqueeRef.current = m;
+    setMarqueeState(m);
+  };
+  /** Layer whose mousedown started the current gesture (drives group snapping). */
+  const grabRef = useRef<LayerId | null>(null);
+  /** Plain click on a member of a multi-selection selects just it, unless the press turns into a drag. */
+  const collapseRef = useRef<LayerId | null>(null);
+  /** Konva fires drag/transform end once per node: gather them into one history entry. */
+  const batchRef = useRef<Map<LayerId, LayerPatch> | null>(null);
 
   // Latest state for the stable, id-based node handlers below.
   const stateRef = useRef<EditorState>(state);
@@ -264,27 +288,56 @@ export function CanvasStage({ stageRef }: { stageRef: RefObject<Konva.Stage | nu
     };
   }, [stageRef]);
 
-  const selected = doc.layers.find((l) => l.id === selectedId) ?? null;
-  const attachable = !cropId && !drawId && selected && selected.visible && !selected.locked ? selected.id : null;
+  const attachable = useMemo(() => {
+    if (cropId || drawId) return '';
+    const set = new Set(selectedIds);
+    return doc.layers
+      .filter((l) => set.has(l.id) && l.visible && !l.locked)
+      .map((l) => l.id)
+      .join(' ');
+  }, [cropId, drawId, selectedIds, doc.layers]);
+  const multi = selectedIds.length > 1;
+  const keepRatio = view.keepRatio || multi;
   const cropLayer = doc.layers.find((l) => l.id === cropId);
   const drawLayer = doc.layers.find((l) => l.id === drawId);
   const editingLayer = doc.layers.find((l) => l.id === editingTextId);
   const editingText = editingLayer?.type === 'text' ? editingLayer : null;
 
-  // Attach the Transformer to the selected node (looked up by id on the stage).
+  // Attach the Transformer to the selected nodes (looked up by id on the stage).
   useEffect(() => {
     const tr = transformerRef.current;
     const stage = stageRef.current;
     if (!tr || !stage) return;
-    const node = attachable ? stage.findOne<Konva.Group>(`#${attachable}`) : undefined;
-    tr.nodes(node ? [node] : []);
+    const nodes = attachable ? attachable.split(' ').flatMap((id) => stage.findOne<Konva.Group>(`#${id}`) ?? []) : [];
+    tr.nodes(nodes);
     tr.getLayer()?.batchDraw();
   }, [attachable, doc.layers, stageRef]);
 
   const handlers = useMemo<NodeHandlers>(() => {
     const find = (id: string) => stateRef.current.doc.layers.find((l) => l.id === id);
+    const queue = (id: LayerId, patch: LayerPatch) => {
+      if (!batchRef.current) {
+        batchRef.current = new Map();
+        queueMicrotask(() => {
+          const batch = batchRef.current;
+          batchRef.current = null;
+          if (batch?.size) dispatch({ type: 'updateLayers', patches: [...batch].map(([pid, p]) => ({ id: pid, patch: p })), commit: true });
+        });
+      }
+      batchRef.current.set(id, { ...batchRef.current.get(id), ...patch });
+    };
     return {
-      onSelect: (id) => dispatch({ type: 'select', id }),
+      onSelect: (id, e) => {
+        grabRef.current = id;
+        collapseRef.current = null;
+        const evt = e.evt as MouseEvent;
+        const toggle = evt.shiftKey || evt.ctrlKey || evt.metaKey;
+        const { selectedIds: sel } = stateRef.current;
+        if (toggle) dispatch({ type: 'select', id, mode: 'toggle' });
+        // Pressing a member of a group keeps the group so it can be dragged together.
+        else if (sel.length > 1 && sel.includes(id) && e.type !== 'tap') collapseRef.current = id;
+        else dispatch({ type: 'select', id });
+      },
       onDblClick: (id) => {
         const layer = find(id);
         if (layer?.type === 'image') dispatch({ type: 'enterCrop', id });
@@ -292,28 +345,34 @@ export function CanvasStage({ stageRef }: { stageRef: RefObject<Konva.Stage | nu
         if (layer?.type === 'drawing' && !layer.locked) dispatch({ type: 'enterDraw', id });
       },
       onDragMove: (id, e) => {
-        const { view: v, doc: d } = stateRef.current;
+        collapseRef.current = null;
+        const { view: v, doc: d, selectedIds: sel } = stateRef.current;
+        const group = sel.length > 1 && sel.includes(id);
+        // Every node of a group fires dragmove; snap once, for the node under the pointer.
+        if (group && grabRef.current !== id) return;
         const node = e.target;
         const stage = node.getStage();
         if (!v.snapping || !stage || e.evt.altKey) {
           setGuidesRef.current([]);
           return;
         }
+        const moving = group ? sel.flatMap((sid) => stage.findOne(`#${sid}`) ?? []) : [node];
+        const box = group ? unionBox(moving.map((n) => logicalRect(n, stage))) : logicalRect(node, stage);
         const others = d.layers
-          .filter((l) => l.id !== id && l.visible)
+          .filter((l) => (group ? !sel.includes(l.id) : l.id !== id) && l.visible)
           .flatMap((l) => {
             const n = stage.findOne(`#${l.id}`);
             return n ? [logicalRect(n, stage)] : [];
           });
         const targets = mergeTargets(canvasTargets(LOGICAL_SIZE, v.showSafeZone), boxTargets(others));
-        const snap = computeSnap(logicalRect(node, stage), targets, SNAP_SCREEN_PX / stage.scaleX());
-        if (snap.dx || snap.dy) node.position({ x: node.x() + snap.dx, y: node.y() + snap.dy });
+        const snap = computeSnap(box, targets, SNAP_SCREEN_PX / stage.scaleX());
+        if (snap.dx || snap.dy) for (const n of moving) n.position({ x: n.x() + snap.dx, y: n.y() + snap.dy });
         setGuidesRef.current(snap.guides);
       },
       onDragEnd: (id, e) => {
         setGuidesRef.current([]);
         const n = e.target;
-        dispatch({ type: 'updateLayer', id, patch: { x: n.x(), y: n.y() }, commit: true });
+        queue(id, { x: n.x(), y: n.y() });
       },
       onTransformEnd: (id, e) => {
         setGuidesRef.current([]);
@@ -334,27 +393,89 @@ export function CanvasStage({ stageRef }: { stageRef: RefObject<Konva.Stage | nu
           };
           const height = fittedHeight(next);
           n.offset({ x: next.width / 2, y: height / 2 });
-          dispatch({
-            type: 'updateLayer',
-            id,
-            patch: { x: n.x(), y: n.y(), width: next.width, height, fontSizePct: next.fontSizePct, rotation },
-            commit: true,
-          });
+          queue(id, { x: n.x(), y: n.y(), width: next.width, height, fontSizePct: next.fontSizePct, rotation });
           return;
         }
         // Bake scale into width/height so the document never stores scale.
         const width = Math.max(MIN_LOGICAL_SIZE, layer.width * sx);
         const height = Math.max(MIN_LOGICAL_SIZE, layer.height * sy);
         n.offset({ x: width / 2, y: height / 2 });
-        dispatch({ type: 'updateLayer', id, patch: { x: n.x(), y: n.y(), width, height, rotation }, commit: true });
+        queue(id, { x: n.x(), y: n.y(), width, height, rotation });
       },
     };
   }, [dispatch]);
 
+  const logicalPointer = () => {
+    const stage = stageRef.current;
+    const p = stage?.getPointerPosition();
+    if (!stage || !p) return null;
+    return { x: (p.x - stage.x()) / stage.scaleX(), y: (p.y - stage.y()) / stage.scaleX() };
+  };
+
   const onStagePointerDown = (e: Konva.KonvaEventObject<MouseEvent | TouchEvent>) => {
     const t = e.target;
-    if (stateRef.current.cropId && !t.hasName(CROP_GHOST_NAME)) dispatch({ type: 'exitCrop', apply: true });
-    if (t === t.getStage() || t.hasName('background')) dispatch({ type: 'select', id: null });
+    const s = stateRef.current;
+    if (s.cropId && !t.hasName(CROP_GHOST_NAME)) dispatch({ type: 'exitCrop', apply: true });
+    if (t !== t.getStage() && !t.hasName('background')) return;
+    const p = logicalPointer();
+    if (!p || s.drawId) {
+      dispatch({ type: 'select', id: null });
+      return;
+    }
+    // Empty canvas or pasteboard: start a rubber band (a plain click clears the selection on release).
+    setMarquee({ x0: p.x, y0: p.y, x1: p.x, y1: p.y, add: e.evt.shiftKey || e.evt.ctrlKey || e.evt.metaKey });
+    const end = (ev: MouseEvent | TouchEvent) => {
+      window.removeEventListener('mouseup', end);
+      window.removeEventListener('touchend', end);
+      window.removeEventListener('touchcancel', end);
+      // Use the release point too (a quick flick may not deliver a move on the stage).
+      const m = marqueeRef.current;
+      if (m && ev instanceof MouseEvent) {
+        stageRef.current?.setPointersPositions(ev);
+        const q = logicalPointer();
+        if (q) marqueeRef.current = { ...m, x1: q.x, y1: q.y };
+      }
+      finishMarquee();
+    };
+    window.addEventListener('mouseup', end);
+    window.addEventListener('touchend', end);
+    window.addEventListener('touchcancel', end);
+  };
+
+  const onStagePointerMove = () => {
+    const m = marqueeRef.current;
+    const p = m && logicalPointer();
+    if (m && p) setMarquee({ ...m, x1: p.x, y1: p.y });
+  };
+
+  // Finish the rubber band wherever the pointer is released.
+  function finishMarquee() {
+    const m = marqueeRef.current;
+    const stage = stageRef.current;
+    setMarquee(null);
+    if (!m || !stage) return;
+    const box = { x: Math.min(m.x0, m.x1), y: Math.min(m.y0, m.y1), width: Math.abs(m.x1 - m.x0), height: Math.abs(m.y1 - m.y0) };
+    if (box.width * stage.scaleX() < 4 && box.height * stage.scaleX() < 4) {
+      if (!m.add) dispatch({ type: 'select', id: null });
+      return;
+    }
+    const ids = stateRef.current.doc.layers
+      .filter((l) => l.visible && !l.locked)
+      .filter((l) => {
+        const n = stage.findOne(`#${l.id}`);
+        if (!n) return false;
+        // Touching layers count, except ones that enclose the whole box (it was drawn inside them).
+        const r = logicalRect(n, stage);
+        return overlaps(box, r) && !contains(r, box);
+      })
+      .map((l) => l.id);
+    dispatch({ type: 'selectMany', ids, add: m.add });
+  }
+
+  const onStageClick = () => {
+    const id = collapseRef.current;
+    collapseRef.current = null;
+    if (id) dispatch({ type: 'select', id });
   };
 
   const zoomBy = (factor: number) => setZoom((z) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, (z ?? fitSize / LOGICAL_SIZE) * factor)));
@@ -375,6 +496,9 @@ export function CanvasStage({ stageRef }: { stageRef: RefObject<Konva.Stage | nu
               scaleY={scale}
               onMouseDown={onStagePointerDown}
               onTouchStart={onStagePointerDown}
+              onMouseMove={onStagePointerMove}
+              onTouchMove={onStagePointerMove}
+              onClick={onStageClick}
             >
               <KLayer name="artwork">
                 <BackgroundRect bg={doc.canvas.background} />
@@ -412,10 +536,23 @@ export function CanvasStage({ stageRef }: { stageRef: RefObject<Konva.Stage | nu
                 {drawLayer?.type === 'drawing' && (
                   <DrawOverlay key={drawLayer.id} layer={drawLayer} brush={view.brush} scale={scale} dispatch={dispatch} stateRef={stateRef} />
                 )}
+                {marquee && (
+                  <Rect
+                    x={Math.min(marquee.x0, marquee.x1)}
+                    y={Math.min(marquee.y0, marquee.y1)}
+                    width={Math.abs(marquee.x1 - marquee.x0)}
+                    height={Math.abs(marquee.y1 - marquee.y0)}
+                    fill="rgba(30,215,96,0.08)"
+                    stroke="#1ed760"
+                    strokeWidth={1 / scale}
+                    dash={[4 / scale, 3 / scale]}
+                    listening={false}
+                  />
+                )}
                 <Transformer
                   ref={transformerRef}
-                  keepRatio={view.keepRatio}
-                  enabledAnchors={view.keepRatio ? CORNER_ANCHORS : ALL_ANCHORS}
+                  keepRatio={keepRatio}
+                  enabledAnchors={keepRatio ? CORNER_ANCHORS : ALL_ANCHORS}
                   flipEnabled={false}
                   rotationSnaps={shift ? ROTATION_SNAPS : []}
                   rotationSnapTolerance={7.5}
@@ -432,7 +569,7 @@ export function CanvasStage({ stageRef }: { stageRef: RefObject<Konva.Stage | nu
                     const tr = transformerRef.current;
                     const stage = tr?.getStage();
                     const anchor = tr?.getActiveAnchor() ?? '';
-                    const { view: v, doc: d, selectedId: sel } = stateRef.current;
+                    const { view: v, doc: d, selectedIds: sel } = stateRef.current;
                     const turned = Math.abs(Math.sin(newBox.rotation)) > 1e-3 || Math.cos(newBox.rotation) < 0;
                     if (!stage || !v.snapping || altRef.current || !anchor || anchor === 'rotater' || turned) {
                       setGuidesRef.current([]);
@@ -440,14 +577,14 @@ export function CanvasStage({ stageRef }: { stageRef: RefObject<Konva.Stage | nu
                     }
                     const s = stage.scaleX();
                     const others = d.layers
-                      .filter((l) => l.id !== sel && l.visible)
+                      .filter((l) => !sel.includes(l.id) && l.visible)
                       .flatMap((l) => {
                         const n = stage.findOne(`#${l.id}`);
                         return n ? [logicalRect(n, stage)] : [];
                       });
                     const targets = mergeTargets(canvasTargets(LOGICAL_SIZE, v.showSafeZone), boxTargets(others));
                     const logical = { x: (newBox.x - stage.x()) / s, y: (newBox.y - stage.y()) / s, width: newBox.width / s, height: newBox.height / s };
-                    const r = snapResize(logical, anchor, targets, SNAP_SCREEN_PX / s, v.keepRatio);
+                    const r = snapResize(logical, anchor, targets, SNAP_SCREEN_PX / s, keepRatio);
                     setGuidesRef.current(r.guides);
                     return { ...newBox, x: r.box.x * s + stage.x(), y: r.box.y * s + stage.y(), width: r.box.width * s, height: r.box.height * s };
                   }}

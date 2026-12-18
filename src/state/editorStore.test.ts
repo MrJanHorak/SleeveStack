@@ -95,9 +95,9 @@ describe('editorReducer layer ops', () => {
   it('z-order ops move layers within bounds', () => {
     let s = withTwoLayers();
     const [bottom, top] = s.doc.layers.map((l) => l.id);
-    s = editorReducer(s, { type: 'zOrder', id: bottom, op: 'front' });
+    s = editorReducer(s, { type: 'zOrder', ids: [bottom], op: 'front' });
     expect(s.doc.layers.map((l) => l.id)).toEqual([top, bottom]);
-    const unchanged = editorReducer(s, { type: 'zOrder', id: bottom, op: 'forward' });
+    const unchanged = editorReducer(s, { type: 'zOrder', ids: [bottom], op: 'forward' });
     expect(unchanged).toBe(s);
   });
 
@@ -177,5 +177,74 @@ describe('draw mode', () => {
     s = editorReducer(s, { type: 'select', id: img });
     expect(s.drawId).toBeNull();
     expect(s.doc.layers).toHaveLength(3);
+  });
+});
+
+describe('editorReducer multi-select', () => {
+  const threeLayers = () => {
+    const ls = ['a', 'b', 'c'].map((k) => createImageLayer(asset(k)));
+    return editorReducer(createInitialState(), { type: 'addLayers', layers: ls, assets: ['a', 'b', 'c'].map(asset) });
+  };
+
+  it('toggles layers in and out, keeping a primary', () => {
+    let s = threeLayers();
+    const [a, b, c] = s.doc.layers.map((l) => l.id);
+    s = editorReducer(s, { type: 'select', id: a });
+    s = editorReducer(s, { type: 'select', id: c, mode: 'toggle' });
+    expect(s.selectedIds).toEqual([a, c]);
+    expect(s.selectedId).toBe(c);
+    s = editorReducer(s, { type: 'select', id: c, mode: 'toggle' });
+    expect(s.selectedIds).toEqual([a]);
+    expect(s.selectedId).toBe(a);
+    s = editorReducer(s, { type: 'selectMany', ids: [b, c], add: true });
+    expect(s.selectedIds).toEqual([a, b, c]);
+    s = editorReducer(s, { type: 'select', id: b });
+    expect(s.selectedIds).toEqual([b]);
+    s = editorReducer(s, { type: 'select', id: null });
+    expect(s.selectedIds).toEqual([]);
+  });
+
+  it('deletes and duplicates the whole selection in one undo step', () => {
+    let s = threeLayers();
+    const [a, b, c] = s.doc.layers.map((l) => l.id);
+    s = editorReducer(s, { type: 'selectMany', ids: [a, c] });
+    const before = s.past.length;
+    s = editorReducer(s, { type: 'duplicateLayers', ids: s.selectedIds });
+    expect(s.doc.layers).toHaveLength(5);
+    expect(s.past.length).toBe(before + 1);
+    expect(s.selectedIds).toHaveLength(2);
+    expect(s.selectedIds).not.toContain(a);
+    s = editorReducer(s, { type: 'deleteLayers', ids: s.selectedIds });
+    expect(s.doc.layers.map((l) => l.id)).toEqual([a, b, c]);
+    expect(s.selectedIds).toEqual([]);
+    expect(s.selectedId).toBeNull();
+  });
+
+  it('aligns and restacks the selection', () => {
+    let s = threeLayers();
+    const [a, b, c] = s.doc.layers.map((l) => l.id);
+    s = editorReducer(s, {
+      type: 'updateLayers',
+      patches: [
+        { id: a, patch: { x: 100, width: 100, height: 100 } },
+        { id: c, patch: { x: 700, width: 200, height: 100 } },
+      ],
+      commit: true,
+    });
+    s = editorReducer(s, { type: 'selectMany', ids: [a, c] });
+    s = editorReducer(s, { type: 'align', op: 'left' });
+    expect(s.doc.layers.find((l) => l.id === c)?.x).toBe(150);
+    s = editorReducer(s, { type: 'zOrder', ids: [a, b], op: 'front' });
+    expect(s.doc.layers.map((l) => l.id)).toEqual([c, a, b]);
+    s = editorReducer(s, { type: 'zOrder', ids: [a, b], op: 'backward' });
+    expect(s.doc.layers.map((l) => l.id)).toEqual([a, b, c]);
+  });
+
+  it('collapses to one layer when cropping starts', () => {
+    let s = threeLayers();
+    const [a, , c] = s.doc.layers.map((l) => l.id);
+    s = editorReducer(s, { type: 'selectMany', ids: [a, c] });
+    s = editorReducer(s, { type: 'enterCrop', id: a });
+    expect(s.selectedIds).toEqual([a]);
   });
 });

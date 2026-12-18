@@ -23,7 +23,7 @@ Definition of done for any change: typecheck, lint, test and build all pass with
 ## Layout
 ```
 src/types/project.ts      Serializable doc model (Project, CanvasSettings, ImageLayer, TextLayer…). JSON only.
-src/state/editorStore.ts  Pure reducer + snapshot undo/redo (HISTORY_LIMIT). Tested.
+src/state/editorStore.ts  Pure reducer + snapshot undo/redo (HISTORY_LIMIT); selectedIds ⊇ selectedId. Tested.
 src/state/factories.ts    Layer/project constructors, ids. editorContext.ts: React context + useEditor().
 src/state/assetCache.ts   Runtime Map<assetId, {blob, ImageBitmap, thumbUrl}>. Never serialized.
 src/utils/imageLoader.ts  File → EXIF-oriented ImageBitmap (long edge ≤ 4096) + thumbnail.
@@ -85,7 +85,7 @@ src/hooks/useKeyboardShortcuts.ts  Global shortcuts (skips inputs and focused so
 
 ## Shortcuts
 Ctrl/Cmd+Z undo · Ctrl/Cmd+Shift+Z / Ctrl+Y redo · Delete/Backspace delete · Arrows 1px / Shift 10px ·
-Ctrl/Cmd+D duplicate · `[` / `]` backward / forward · Enter / double-click crop · Esc cancel/deselect ·
+Ctrl/Cmd+D duplicate · Shift/Ctrl-click or box-drag multi-select, Ctrl+A all · `[` / `]` backward / forward · Enter / double-click crop · Esc cancel/deselect ·
 Shift while rotating = 15° steps · Alt while dragging = no snapping · B draw (in draw mode: B/M/E tool,
 `[` `]` brush size, Esc done) · `?` help. Ignored while typing in inputs.
 
@@ -96,4 +96,4 @@ Shift while rotating = 15° steps · Alt while dragging = no snapping · B draw 
   pinch-zoom/two-finger pan in `CanvasStage`, `(pointer: coarse)` touch sizing in `index.css`.
 - Phase 6 ✅ shapes + stamps/gradients, bundled fonts, resize snapping, 111 templates + gallery, photo/canvas effects, user-saved templates, readability check, StartScreen/sample art, HelpDialog.
   Template confetti/snow = one `DrawingLayer` with `decoration: true` (replaced by the next template).
-- Next: multi-select + align/distribute; batch series export.
+- Multi-select ✅ (`utils/align.ts`; group drag/transform ends batch into one history entry). Next: series export.

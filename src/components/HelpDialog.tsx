@@ -110,6 +110,7 @@ const KEYS: [string[][], string][] = [
     "Undo · redo",
   ],
   [[["Del"], ["Ctrl", "D"]], "Delete · duplicate"],
+  [[["Shift", "click"], ["Ctrl", "A"]], "Add to selection · select all"],
   [[["←↑→↓"], ["Shift", "←↑→↓"]], "Nudge 1px · 10px"],
   [[["["], ["]"]], "Send backward · bring forward"],
   [[["Enter"]], "Crop photo · edit text · draw on drawing"],
