@@ -27,7 +27,7 @@ shortcut and touch gesture, and where your data lives.
 - **Text:** double-click to edit on the canvas. Size presets, letter spacing, line height,
   pill or strip backings and shadow. Fonts (including a handwritten style) are the ones already
   on your computer, so nothing is downloaded.
-- **Templates (new):** 92 complete designs in ten groups:
+- **Templates (new):** 111 complete designs in fourteen groups:
   - *Photo & film:* Polaroid, Polaroid Pile, Film Strip, Film Roll, Contact Sheet, Slide, Moodboard
   - *Bold type:* Big Type, Duotone, Magazine, Minimal, Retro Sunset
   - *Moods:* Chill, Hype, Rainy Day, Love, Sunshine, Dreamy, Nostalgia, Focus
@@ -39,9 +39,13 @@ shortcut and touch gesture, and where your data lives.
   - *Decades:* 50s Diner, 60s Psychedelic, 60s Mod, 70s Groovy, Disco, 80s Memphis, VHS Tape,
     90s Grunge, 90s Rave, 2000s Emo, Burned CD, 2010s Indie, Vaporwave
   - *Occasions:* Birthday, Wedding, Holiday, Halloween, New Year's Eve, Year in Review
+  - *Seasons:* Spring Bloom, Pool Day, Beach Day, Autumn Leaves, Winter Frost
   - *Kids:* Crayon Doodles, Lullaby, Dino Stomp, Blast Off, Rainbow Fun, ABC Blocks, Under the Sea
   - *Podcasts & books:* Podcast Show, Waveform, Two Hosts, True Crime, Daily Brief, Classic Novel,
     Thriller, Romance, Fantasy
+  - *Workout & sports:* Gym Mode, Run Club, Game Day, Court Vibes, Yoga Flow
+  - *Travel:* Passport Stamps, Postcard, Boarding Pass, Road Trip Map, Camping
+  - *Study & focus:* Late Night Study, Notebook, Chalkboard, Sticky Notes
 
   Applying one keeps your photos (they drop into the template's frames), carries your title
   over, and leaves every layer editable. Extra photos and text are hidden, not deleted. One Undo

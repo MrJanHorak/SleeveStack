@@ -28,6 +28,25 @@ export type UserTemplateId = `user-${string}`;
 export type TemplateId = BuiltinTemplateId | UserTemplateId;
 
 export type BuiltinTemplateId =
+  | 'season-spring'
+  | 'season-pool'
+  | 'season-beach'
+  | 'season-autumn'
+  | 'season-winter'
+  | 'sport-gym'
+  | 'sport-run'
+  | 'sport-gameday'
+  | 'sport-court'
+  | 'sport-yoga'
+  | 'travel-passport'
+  | 'travel-postcard'
+  | 'travel-boarding'
+  | 'travel-map'
+  | 'travel-camping'
+  | 'study-desk'
+  | 'study-notebook'
+  | 'study-chalk'
+  | 'study-sticky'
   | 'kids-crayon'
   | 'kids-lullaby'
   | 'kids-dino'
@@ -136,7 +155,7 @@ export type TemplateItem =
   /** Many small marks (confetti, snow, sparkles) as one vector drawing layer. */
   | { kind: 'drawing'; name: string; strokes: DrawStroke[]; props?: Partial<Omit<DrawingLayer, 'id' | 'type' | 'strokes' | 'decoration'>> };
 
-export type TemplateCategory = 'mine' | 'bold' | 'mood' | 'style' | 'music' | 'genre' | 'decade' | 'photo' | 'occasion' | 'kids' | 'spoken';
+export type TemplateCategory = 'mine' | 'bold' | 'mood' | 'style' | 'music' | 'genre' | 'decade' | 'photo' | 'occasion' | 'kids' | 'spoken' | 'season' | 'sport' | 'travel' | 'study';
 
 export const TEMPLATE_CATEGORIES: readonly { id: TemplateCategory; label: string }[] = [
   { id: 'photo', label: 'Photo & film' },
@@ -147,8 +166,12 @@ export const TEMPLATE_CATEGORIES: readonly { id: TemplateCategory; label: string
   { id: 'genre', label: 'Genres' },
   { id: 'decade', label: 'Decades' },
   { id: 'occasion', label: 'Occasions' },
+  { id: 'season', label: 'Seasons' },
   { id: 'kids', label: 'Kids' },
   { id: 'spoken', label: 'Podcasts & books' },
+  { id: 'sport', label: 'Workout & sports' },
+  { id: 'travel', label: 'Travel' },
+  { id: 'study', label: 'Study & focus' },
 ];
 
 export interface Template {
@@ -337,6 +360,31 @@ function microphone(cx: number, cy: number, color: string): TemplateItem[] {
       pen([cx - 65, cy + 180, cx + 65, cy + 180], color, 14),
     ]),
   ];
+}
+
+/** Five round petals and a yellow centre (vector dots). */
+function flower(cx: number, cy: number, r: number, color: string): DrawStroke[] {
+  const petals = Array.from({ length: 5 }, (_, i) => {
+    const a = ((i * 72 - 90) * Math.PI) / 180;
+    return dot(cx + Math.cos(a) * r * 0.9, cy + Math.sin(a) * r * 0.9, r * 1.2, color);
+  });
+  return [...petals, dot(cx, cy, r * 0.8, '#ffd166')];
+}
+
+/** Six-armed snowflake: three crossing strokes with a small V near each tip. */
+function snowflake(cx: number, cy: number, r: number, color: string): DrawStroke[] {
+  const out: DrawStroke[] = [];
+  for (let k = 0; k < 6; k++) {
+    const a = (k * 60 * Math.PI) / 180;
+    const tx = cx + Math.cos(a) * r;
+    const ty = cy + Math.sin(a) * r;
+    if (k < 3) out.push(pen([cx - Math.cos(a) * r, cy - Math.sin(a) * r, tx, ty], color, 5));
+    const bx = cx + Math.cos(a) * r * 0.62;
+    const by = cy + Math.sin(a) * r * 0.62;
+    const b = r * 0.3;
+    out.push(pen([bx + Math.cos(a + 0.8) * b, by + Math.sin(a + 0.8) * b, bx, by, bx + Math.cos(a - 0.8) * b, by + Math.sin(a - 0.8) * b], color, 4));
+  }
+  return out;
 }
 
 const outside = (cx: number, cy: number, r: number) => (x: number, y: number) => Math.hypot(x - cx, y - cy) < r;
@@ -1212,7 +1260,7 @@ export const TEMPLATES: readonly Template[] = [
       shape({ name: 'Roundel', shape: 'ellipse', x: 300, y: 320, width: 330, height: 330, fill: '#ffffff', fillEnabled: true, stroke: NO_STROKE }),
       shape({ name: 'Roundel', shape: 'ellipse', x: 300, y: 320, width: 180, height: 180, fill: '#d62828', fillEnabled: true, stroke: NO_STROKE }),
       PHOTOS,
-      text('title', { text: 'MOD', name: 'Title', fontFamily: FONT_CONDENSED, fontStyle: 'normal', fontSizePct: 0.2, color: '#111111', align: 'center', x: 230, y: 850, width: 400 }),
+      text('title', { text: 'MOD', name: 'Title', fontFamily: FONT_CONDENSED, fontStyle: 'normal', fontSizePct: 0.16, color: '#111111', align: 'center', x: 245, y: 850, width: 460 }),
       text('kicker', { text: 'NORTHERN SOUL · SKA · BEAT', name: 'Kicker', fontFamily: FONT_MONO, fontStyle: 'bold', fontSizePct: 0.022, color: '#1d3fbb', letterSpacing: 3, align: 'center', x: S / 2, y: 1010, width: 1000 }),
     ],
   },
@@ -1928,6 +1976,342 @@ export const TEMPLATES: readonly Template[] = [
       text('title', { text: 'The Ember Crown', name: 'Title', fontFamily: FONT_SERIF, fontStyle: 'bold', fontSizePct: 0.075, color: '#e9c46a', align: 'center', x: S / 2, y: 860, width: 1040 }),
       text('kicker', { text: 'BOOK ONE', name: 'Kicker', fontFamily: FONT_SANS, fontStyle: 'normal', fontSizePct: 0.022, color: '#d4af37', letterSpacing: 14, align: 'center', x: S / 2, y: 945, width: 600 }),
       text('body', { text: 'L. K. ASHFORD', name: 'Author', fontFamily: FONT_SERIF, fontStyle: 'normal', fontSizePct: 0.03, color: '#e9c46a', letterSpacing: 8, align: 'center', x: S / 2, y: 1010, width: 800 }),
+    ],
+  },
+  // ---------------------------------------------------------------- Seasons
+  {
+    id: 'season-spring',
+    category: 'season',
+    label: 'Spring Bloom',
+    description: 'Blossoms around an arched photo',
+    canvas: canvas({ background: solid('#fdf6f0'), grain: { enabled: true, amount: 0.12 } }),
+    slots: [{ x: 540, y: 450, width: 540, height: 660, rotation: 0, style: { cornerRadius: 270, stroke: { color: '#ffffff', width: 12 }, shadow: true, adjustments: { brightness: 0.05, saturation: 0.1 } } }],
+    items: [
+      draw('Blossoms', [...flower(150, 190, 40, '#ffafcc'), ...flower(930, 160, 30, '#ffc8dd'), ...flower(130, 640, 34, '#cdb4db'), ...flower(950, 660, 44, '#ffafcc'), ...flower(900, 420, 22, '#bde0fe')]),
+      draw('Sprigs', [...sprig(60, 1080, 220, -60, '#8aa17a'), ...sprig(1020, 1080, 200, -120, '#8aa17a')]),
+      PHOTOS,
+      text('title', { text: 'spring fever', name: 'Title', fontFamily: FONT_SERIF, fontStyle: 'italic', fontSizePct: 0.085, color: '#d97b80', align: 'center', x: S / 2, y: 875, width: 1000 }),
+      text('kicker', { text: 'FRESH SONGS FOR LONGER DAYS', name: 'Kicker', fontFamily: FONT_SANS, fontStyle: 'normal', fontSizePct: 0.022, color: '#6f8a5e', letterSpacing: 6, align: 'center', x: S / 2, y: 970, width: 900 }),
+    ],
+  },
+  {
+    id: 'season-pool',
+    category: 'season',
+    label: 'Pool Day',
+    description: 'Rippling water, a float and a floating photo',
+    canvas: canvas({ background: solid('#48cae4') }),
+    slots: [{ x: 540, y: 440, width: 540, height: 540, rotation: 4, style: { stroke: { color: '#ffffff', width: 16 }, shadow: true, adjustments: { saturation: 0.15 } } }],
+    items: [
+      draw('Ripples', Array.from({ length: 12 }, (_, i) => pen(wave(-20, 1100, 40 + i * 90, 10, 120 + (i % 3) * 30), '#ffffff', 5, 0.35))),
+      shape({ name: 'Float', shape: 'ellipse', x: 160, y: 190, width: 280, height: 280, fill: '#ff595e', fillEnabled: true, shadow: true, stroke: NO_STROKE }),
+      shape({ name: 'Float hole', shape: 'ellipse', x: 160, y: 190, width: 120, height: 120, fill: '#48cae4', fillEnabled: true, stroke: NO_STROKE }),
+      PHOTOS,
+      text('title', { text: 'POOL PARTY', name: 'Title', fontFamily: FONT_HEAVY, fontStyle: 'italic bold', fontSizePct: 0.1, color: '#ffffff', align: 'center', x: S / 2, y: 870, width: 1040, shadow: true }),
+      text('kicker', { text: "sun's out \u00b7 volume up", name: 'Kicker', fontFamily: FONT_HAND, fontStyle: 'bold', fontSizePct: 0.042, color: '#ffd166', align: 'center', x: S / 2, y: 975, width: 900, shadow: true }),
+    ],
+  },
+  {
+    id: 'season-beach',
+    category: 'season',
+    label: 'Beach Day',
+    description: 'Sea, surf line, sand and a sunny snapshot',
+    canvas: canvas({ background: solid('#f6d7a7'), grain: { enabled: true, amount: 0.2 } }),
+    slots: [{ x: 520, y: 560, width: 460, height: 460, rotation: -5, style: { stroke: { color: '#ffffff', width: 22 }, shadow: true, adjustments: { saturation: 0.1 } } }],
+    items: [
+      shape({ name: 'Sea', shape: 'rect', x: S / 2, y: 250, width: S, height: 500, fill: '#00b4d8', fillEnabled: true, stroke: NO_STROKE }),
+      draw('Surf', [pen(wave(-20, 1100, 500, 18, 160), '#ffffff', 22)]),
+      shape({ name: 'Sun', shape: 'ellipse', x: 880, y: 130, width: 160, height: 160, fill: '#ffd166', fillEnabled: true, stroke: NO_STROKE }),
+      PHOTOS,
+      text('title', { text: 'beach please', name: 'Title', fontFamily: FONT_HAND, fontStyle: 'bold', fontSizePct: 0.075, color: '#0077b6', align: 'center', x: S / 2, y: 900, width: 1000 }),
+      text('kicker', { text: 'SALTY HAIR \u00b7 SANDY TOES', name: 'Kicker', fontFamily: FONT_SANS, fontStyle: 'bold', fontSizePct: 0.022, color: '#e76f51', letterSpacing: 6, align: 'center', x: S / 2, y: 995, width: 900 }),
+    ],
+  },
+  {
+    id: 'season-autumn',
+    category: 'season',
+    label: 'Autumn Leaves',
+    description: 'Falling leaves, cosy warm light',
+    canvas: canvas({ background: solid('#f4e3c3'), grain: { enabled: true, amount: 0.3 }, effects: fx({ leak: { amount: 0.25, color: '#ff8c42', side: 'right' } }) }),
+    slots: [{ x: 540, y: 450, width: 540, height: 540, rotation: 0, style: { stroke: { color: '#fffaf0', width: 18 }, shadow: true, adjustments: { sepia: 0.15 } } }],
+    items: [
+      ...(
+        [
+          [120, 140, -30, '#d9480f'],
+          [310, 80, 20, '#f08c00'],
+          [900, 110, 40, '#c92a2a'],
+          [985, 330, -10, '#e67700'],
+          [105, 420, 60, '#f59f00'],
+          [965, 600, 15, '#d9480f'],
+          [125, 700, -40, '#c92a2a'],
+          [930, 790, 70, '#f08c00'],
+        ] as const
+      ).map(([x, y, rotation, fill]) => shape({ name: 'Leaf', shape: 'ellipse', x, y, width: 130, height: 58, rotation, fill, fillEnabled: true, stroke: NO_STROKE })),
+      PHOTOS,
+      text('title', { text: 'sweater weather', name: 'Title', fontFamily: FONT_SERIF, fontStyle: 'italic bold', fontSizePct: 0.075, color: '#7f2704', align: 'center', x: S / 2, y: 880, width: 1000 }),
+      text('kicker', { text: 'COZY SONGS \u00b7 FALLING LEAVES', name: 'Kicker', fontFamily: FONT_SANS, fontStyle: 'normal', fontSizePct: 0.022, color: '#b5651d', letterSpacing: 6, align: 'center', x: S / 2, y: 975, width: 900 }),
+    ],
+  },
+  {
+    id: 'season-winter',
+    category: 'season',
+    label: 'Winter Frost',
+    description: 'Icy blue, snowflakes, a frosted round photo',
+    canvas: canvas({ background: { kind: 'gradient', from: '#dbeafe', to: '#93c5fd', angle: 90 }, grain: { enabled: true, amount: 0.1 } }),
+    slots: [{ x: 540, y: 450, width: 520, height: 520, rotation: 0, style: { cornerRadius: 'circle', stroke: { color: '#ffffff', width: 14 }, adjustments: { saturation: -0.2, brightness: 0.05 } } }],
+    items: [
+      draw('Snowflakes', [...snowflake(160, 170, 60, '#ffffff'), ...snowflake(920, 200, 44, '#ffffff'), ...snowflake(140, 640, 38, '#ffffff'), ...snowflake(940, 620, 56, '#ffffff'), ...snowflake(860, 400, 24, '#ffffff')]),
+      scatter('Snow', 31, 40, (x, y) => Math.hypot(x - 540, y - 450) < 290 || y > 800, (x, y, r) => dot(x, y, 6 + Math.round(r() * 8), '#ffffff', 0.7 + r() * 0.3)),
+      PHOTOS,
+      text('title', { text: 'let it snow', name: 'Title', fontFamily: FONT_SERIF, fontStyle: 'italic', fontSizePct: 0.09, color: '#1e3a8a', align: 'center', x: S / 2, y: 875, width: 1000 }),
+      text('kicker', { text: 'WINTER SONGS \u00b7 HOT COCOA', name: 'Kicker', fontFamily: FONT_SANS, fontStyle: 'bold', fontSizePct: 0.022, color: '#3b5bdb', letterSpacing: 8, align: 'center', x: S / 2, y: 970, width: 900 }),
+    ],
+  },
+  // ---------------------------------------------------------------- Workout & sports
+  {
+    id: 'sport-gym',
+    category: 'sport',
+    label: 'Gym Mode',
+    description: 'Barbell, gritty black & white, red type',
+    canvas: canvas({ background: solid('#111111'), grain: { enabled: true, amount: 0.25 }, effects: fx({ vignette: 0.3 }) }),
+    slots: [{ x: 540, y: 470, width: 600, height: 600, rotation: 0, style: { adjustments: { grayscale: true, contrast: 40 } } }],
+    items: [
+      draw('Bar', [pen([110, 90, 970, 90], '#e5e5e5', 10)]),
+      ...(
+        [
+          [190, 150, '#ff3b30'],
+          [240, 110, '#ffcc00'],
+          [840, 110, '#ffcc00'],
+          [890, 150, '#ff3b30'],
+        ] as const
+      ).map(([x, height, fill]) => shape({ name: 'Plate', shape: 'rect', x, y: 90, width: 36, height, cornerRadius: 8, fill, fillEnabled: true, stroke: NO_STROKE })),
+      PHOTOS,
+      text('title', { text: 'BEAST MODE', name: 'Title', fontFamily: FONT_CONDENSED, fontStyle: 'normal', fontSizePct: 0.14, color: '#ff3b30', letterSpacing: 2, align: 'center', x: S / 2, y: 880, width: 1060 }),
+      text('kicker', { text: 'REPS \u00b7 SETS \u00b7 NO SKIPS', name: 'Kicker', fontFamily: FONT_MONO, fontStyle: 'bold', fontSizePct: 0.026, color: '#ffffff', letterSpacing: 4, align: 'center', x: S / 2, y: 990, width: 1000 }),
+    ],
+  },
+  {
+    id: 'sport-run',
+    category: 'sport',
+    label: 'Run Club',
+    description: 'Running-track orange with numbered lanes',
+    canvas: canvas({ background: solid('#e85d04'), grain: { enabled: true, amount: 0.2 } }),
+    slots: [{ x: 540, y: 470, width: 660, height: 500, rotation: 0, style: { stroke: { color: '#ffffff', width: 10 }, adjustments: { contrast: 15 } } }],
+    items: [
+      text('title', { text: 'RUN CLUB', name: 'Title', fontFamily: FONT_HEAVY, fontStyle: 'italic bold', fontSizePct: 0.1, color: '#ffffff', align: 'center', x: S / 2, y: 100, width: 1040 }),
+      text('kicker', { text: 'PACE \u00b7 5K \u00b7 PERSONAL BEST', name: 'Kicker', fontFamily: FONT_MONO, fontStyle: 'bold', fontSizePct: 0.024, color: '#ffffff', letterSpacing: 4, align: 'center', x: S / 2, y: 185, width: 1000 }),
+      PHOTOS,
+      draw('Lanes', [800, 880, 960, 1040].map((y) => pen([-20, y, 1100, y], '#ffffff', 6))),
+      ...[1, 2, 3].map((n) => text('body', { text: String(n), name: `Lane ${n}`, fontFamily: FONT_HEAVY, fontStyle: 'bold', fontSizePct: 0.05, color: '#ffffff', align: 'center', x: 990, y: 760 + n * 80, width: 80 })),
+    ],
+  },
+  {
+    id: 'sport-gameday',
+    category: 'sport',
+    label: 'Game Day',
+    description: 'Pitch lines and a scoreboard title',
+    canvas: canvas({ background: solid('#2d6a4f'), grain: { enabled: true, amount: 0.15 } }),
+    slots: [{ x: 540, y: 400, width: 460, height: 460, rotation: 0, style: { cornerRadius: 'circle', stroke: { color: '#ffffff', width: 10 } } }],
+    items: [
+      draw('Pitch', [
+        ...[120, 300, 780, 960].map((x) => pen([x, 0, x, S], '#ffffff', 5, 0.35)),
+        pen([540, 0, 540, S], '#ffffff', 6, 0.7),
+        pen(arc(540, 400, 290, 0, 360, 72), '#ffffff', 6, 0.7),
+      ]),
+      PHOTOS,
+      shape({ name: 'Scoreboard', shape: 'rect', x: 540, y: 845, width: 780, height: 160, cornerRadius: 16, fill: '#111111', fillEnabled: true, shadow: true, stroke: { width: 4, color: '#ffd166' } }),
+      text('title', { text: 'GAME DAY', name: 'Title', fontFamily: FONT_CONDENSED, fontStyle: 'normal', fontSizePct: 0.1, color: '#ffd166', letterSpacing: 6, align: 'center', x: 540, y: 845, width: 760 }),
+      text('kicker', { text: 'HOME 0 \u00b7 AWAY 0', name: 'Kicker', fontFamily: FONT_MONO, fontStyle: 'bold', fontSizePct: 0.03, color: '#ffffff', letterSpacing: 4, align: 'center', x: S / 2, y: 1000, width: 800 }),
+    ],
+  },
+  {
+    id: 'sport-court',
+    category: 'sport',
+    label: 'Court Vibes',
+    description: 'Hardwood, court arc and a ball',
+    canvas: canvas({ background: solid('#c8742f'), grain: { enabled: true, amount: 0.2 } }),
+    slots: [{ x: 540, y: 370, width: 520, height: 520, rotation: 0, style: { stroke: { color: '#ffffff', width: 12 }, shadow: true } }],
+    items: [
+      draw('Court', [...Array.from({ length: 18 }, (_, i) => pen([30 + i * 60, 0, 30 + i * 60, S], '#a85a1f', 3, 0.5)), pen(arc(540, 1150, 460, 180, 360, 60), '#ffffff', 8, 0.85)]),
+      shape({ name: 'Ball', shape: 'ellipse', x: 900, y: 170, width: 190, height: 190, fill: '#f77f00', fillEnabled: true, shadow: true, stroke: { width: 5, color: '#3a1d0a' } }),
+      draw('Ball seams', [pen([805, 170, 995, 170], '#3a1d0a', 5), pen([900, 75, 900, 265], '#3a1d0a', 5), pen(arc(810, 170, 70, -60, 60, 12), '#3a1d0a', 5), pen(arc(990, 170, 70, 120, 240, 12), '#3a1d0a', 5)]),
+      PHOTOS,
+      text('title', { text: 'COURT VIBES', name: 'Title', fontFamily: FONT_HEAVY, fontStyle: 'italic bold', fontSizePct: 0.09, color: '#ffffff', align: 'center', x: S / 2, y: 830, width: 1040, shadow: true }),
+      text('kicker', { text: 'hoops \u00b7 hype \u00b7 highlights', name: 'Kicker', fontFamily: FONT_HAND, fontStyle: 'bold', fontSizePct: 0.042, color: '#ffffff', align: 'center', x: S / 2, y: 950, width: 900, shadow: true }),
+    ],
+  },
+  {
+    id: 'sport-yoga',
+    category: 'sport',
+    label: 'Yoga Flow',
+    description: 'Soft sunrise circle and gentle hills',
+    canvas: canvas({ background: { kind: 'gradient', from: '#fde2e4', to: '#e2ece9', angle: 90 }, grain: { enabled: true, amount: 0.1 } }),
+    slots: [{ x: 540, y: 410, width: 440, height: 440, rotation: 0, style: { cornerRadius: 'circle', stroke: { color: '#ffffff', width: 8 }, adjustments: { glow: 0.2, saturation: -0.1, brightness: 0.05 } } }],
+    items: [
+      shape({ name: 'Sun', shape: 'ellipse', x: 540, y: 410, width: 620, height: 620, fill: '#ffd6a5', fillEnabled: true, opacity: 0.7, stroke: NO_STROKE }),
+      draw('Hills', [pen(arc(260, 1060, 360, 200, 340, 30), '#b5838d', 6, 0.6), pen(arc(820, 1090, 420, 200, 340, 30), '#6d597a', 6, 0.5)]),
+      PHOTOS,
+      text('title', { text: 'breathe', name: 'Title', fontFamily: FONT_SERIF, fontStyle: 'italic', fontSizePct: 0.1, color: '#6d597a', letterSpacing: 8, align: 'center', x: S / 2, y: 820, width: 1000 }),
+      text('kicker', { text: 'YOGA \u00b7 STRETCH \u00b7 SLOW FLOW', name: 'Kicker', fontFamily: FONT_SANS, fontStyle: 'normal', fontSizePct: 0.022, color: '#9d6b76', letterSpacing: 8, align: 'center', x: S / 2, y: 915, width: 900 }),
+    ],
+  },
+  // ---------------------------------------------------------------- Travel
+  {
+    id: 'travel-passport',
+    category: 'travel',
+    label: 'Passport Stamps',
+    description: 'Passport photo with ink stamps',
+    canvas: canvas({ background: solid('#f1e9da'), grain: { enabled: true, amount: 0.3 } }),
+    slots: [{ x: 400, y: 460, width: 500, height: 600, rotation: -3, style: { stroke: { color: '#ffffff', width: 12 }, shadow: true } }],
+    items: [
+      PHOTOS,
+      shape({ name: 'Stamp', shape: 'ellipse', x: 830, y: 250, width: 260, height: 260, rotation: 12, fillEnabled: false, dashed: true, opacity: 0.85, stroke: { width: 6, color: '#c1121f' } }),
+      text('body', { text: 'ARRIVED\n2026', name: 'Stamp text', fontFamily: FONT_MONO, fontStyle: 'bold', fontSizePct: 0.03, color: '#c1121f', opacity: 0.85, align: 'center', x: 830, y: 250, width: 220, rotation: 12 }),
+      shape({ name: 'Stamp', shape: 'rect', x: 830, y: 600, width: 280, height: 150, rotation: -8, cornerRadius: 10, fillEnabled: false, opacity: 0.85, stroke: { width: 6, color: '#1d4ed8' } }),
+      text('body', { text: 'DEPARTED', name: 'Stamp text', fontFamily: FONT_MONO, fontStyle: 'bold', fontSizePct: 0.034, color: '#1d4ed8', opacity: 0.85, align: 'center', x: 830, y: 600, width: 260, rotation: -8 }),
+      text('title', { text: 'wanderlust', name: 'Title', fontFamily: FONT_HAND, fontStyle: 'bold', fontSizePct: 0.08, color: '#3d405b', align: 'center', x: S / 2, y: 895, width: 1000 }),
+      text('kicker', { text: 'SONGS FOR THE JOURNEY', name: 'Kicker', fontFamily: FONT_SANS, fontStyle: 'bold', fontSizePct: 0.022, color: '#81693f', letterSpacing: 6, align: 'center', x: S / 2, y: 990, width: 900 }),
+    ],
+  },
+  {
+    id: 'travel-postcard',
+    category: 'travel',
+    label: 'Postcard',
+    description: 'Big-letter "greetings from" over your photo',
+    canvas: canvas({ background: solid('#fbf7ef'), grain: { enabled: true, amount: 0.2 } }),
+    slots: [{ x: 540, y: 420, width: 960, height: 660, rotation: 0, style: { adjustments: { saturation: 0.2, contrast: 10 } } }],
+    items: [
+      shape({ name: 'Airmail border', shape: 'rect', x: S / 2, y: S / 2, width: 1040, height: 1040, fillEnabled: false, dashed: true, stroke: { width: 14, color: '#e63946' } }),
+      PHOTOS,
+      text('kicker', { text: 'Greetings from', name: 'Kicker', fontFamily: FONT_HAND, fontStyle: 'bold', fontSizePct: 0.055, color: '#ffffff', align: 'center', x: S / 2, y: 240, width: 900, shadow: true, rotation: -4 }),
+      text('title', { text: 'SUMMER', name: 'Title', fontFamily: FONT_HEAVY, fontStyle: 'bold', fontSizePct: 0.16, color: '#ffd166', align: 'center', x: S / 2, y: 430, width: 1000, shadow: true }),
+      text('body', { text: 'wish you were here', name: 'Note', fontFamily: FONT_HAND, fontStyle: 'bold', fontSizePct: 0.045, color: '#1d3557', align: 'center', x: 400, y: 880, width: 620, rotation: -3 }),
+      shape({ name: 'Postage stamp', shape: 'rect', x: 900, y: 885, width: 140, height: 170, fill: '#ffffff', fillEnabled: true, dashed: true, shadow: true, stroke: { width: 4, color: '#1d4ed8' } }),
+      draw('Stamp art', [pen(heart(900, 885, 60), '#e63946', 7)]),
+    ],
+  },
+  {
+    id: 'travel-boarding',
+    category: 'travel',
+    label: 'Boarding Pass',
+    description: 'Your photo above a ticket with a tear-off stub',
+    canvas: canvas({ background: solid('#0b3954'), grain: { enabled: true, amount: 0.1 } }),
+    slots: [{ x: 540, y: 320, width: 960, height: 500, rotation: 0, style: { cornerRadius: 24 } }],
+    items: [
+      PHOTOS,
+      shape({ name: 'Ticket', shape: 'rect', x: 540, y: 800, width: 960, height: 340, cornerRadius: 24, fill: '#fdfdfd', fillEnabled: true, shadow: true, stroke: NO_STROKE }),
+      shape({ name: 'Perforation', shape: 'line', x: 790, y: 800, width: 300, height: 10, rotation: 90, dashed: true, stroke: { width: 4, color: '#b0b0b0' } }),
+      text('kicker', { text: 'BOARDING PASS', name: 'Kicker', fontFamily: FONT_MONO, fontStyle: 'bold', fontSizePct: 0.022, color: '#0b3954', letterSpacing: 6, align: 'left', x: 420, y: 690, width: 620 }),
+      text('title', { text: 'FLIGHT MODE', name: 'Title', fontFamily: FONT_HEAVY, fontStyle: 'bold', fontSizePct: 0.07, color: '#0b3954', align: 'left', x: 420, y: 790, width: 620 }),
+      text('body', { text: 'FROM HOME \u2192 TO ANYWHERE', name: 'Route', fontFamily: FONT_MONO, fontStyle: 'normal', fontSizePct: 0.022, color: '#555555', letterSpacing: 2, align: 'left', x: 420, y: 880, width: 620 }),
+      text('body', { text: 'GATE\n7', name: 'Gate', fontFamily: FONT_MONO, fontStyle: 'bold', fontSizePct: 0.034, color: '#0b3954', align: 'center', x: 905, y: 800, width: 180 }),
+    ],
+  },
+  {
+    id: 'travel-map',
+    category: 'travel',
+    label: 'Road Trip Map',
+    description: 'Map roads, a dotted route and pins',
+    canvas: canvas({ background: solid('#e9f1e0'), grain: { enabled: true, amount: 0.15 } }),
+    slots: [{ x: 560, y: 380, width: 560, height: 460, rotation: 3, style: { stroke: { color: '#ffffff', width: 14 }, shadow: true } }],
+    items: [
+      draw('Roads', [
+        pen([-20, 200, 1100, 320], '#ffffff', 26, 0.9),
+        pen([300, -20, 200, 1100], '#ffffff', 22, 0.9),
+        pen([-20, 600, 1100, 520], '#f4d58d', 16),
+        pen([820, -20, 900, 1100], '#ffffff', 18, 0.9),
+        pen(wave(-20, 1100, 700, 30, 400), '#a8dadc', 12),
+      ]),
+      draw('Route', wave(80, 1000, 900, 70, 520).filter((_, i) => i % 8 === 0).flatMap((v, i, a) => (i % 2 === 0 && i + 1 < a.length ? [dot(v, a[i + 1], 13, '#e63946')] : []))),
+      shape({ name: 'Pin', shape: 'ellipse', x: 80, y: 900, width: 44, height: 44, fill: '#e63946', fillEnabled: true, shadow: true, stroke: { width: 6, color: '#ffffff' } }),
+      shape({ name: 'Pin', shape: 'ellipse', x: 1000, y: 900, width: 44, height: 44, fill: '#264653', fillEnabled: true, shadow: true, stroke: { width: 6, color: '#ffffff' } }),
+      PHOTOS,
+      text('title', { text: 'ROAD TRIP', name: 'Title', fontFamily: FONT_HEAVY, fontStyle: 'italic bold', fontSizePct: 0.1, color: '#264653', align: 'center', x: S / 2, y: 735, width: 1040 }),
+      text('kicker', { text: 'windows down \u00b7 volume up', name: 'Kicker', fontFamily: FONT_HAND, fontStyle: 'bold', fontSizePct: 0.042, color: '#e76f51', align: 'center', x: S / 2, y: 1030, width: 900 }),
+    ],
+  },
+  {
+    id: 'travel-camping',
+    category: 'travel',
+    label: 'Camping',
+    description: 'Night sky, mountains and a glowing tent',
+    canvas: canvas({ background: { kind: 'gradient', from: '#0d1b2a', to: '#1b263b', angle: 90 }, grain: { enabled: true, amount: 0.15 } }),
+    slots: [{ x: 540, y: 360, width: 420, height: 420, rotation: 0, style: { cornerRadius: 'circle', stroke: { color: '#ffb703', width: 8 } } }],
+    items: [
+      scatter('Stars', 909, 50, (x, y) => Math.hypot(x - 540, y - 360) < 250 || y > 620, (x, y, r) => dot(x, y, 4 + Math.round(r() * 6), '#ffffff', 0.5 + r() * 0.5)),
+      draw('Mountains', [pen([-20, 780, 180, 600, 320, 700, 480, 560, 640, 720, 800, 580, 960, 690, 1100, 610], '#415a77', 10)]),
+      draw('Tent', [pen([430, 900, 540, 730, 650, 900, 430, 900], '#ffb703', 10), pen([540, 730, 540, 900], '#ffb703', 6), pen([380, 905, 700, 905], '#778da9', 6)]),
+      PHOTOS,
+      text('title', { text: 'under the stars', name: 'Title', fontFamily: FONT_HAND, fontStyle: 'bold', fontSizePct: 0.065, color: '#ffb703', align: 'center', x: S / 2, y: 965, width: 1000 }),
+      text('kicker', { text: 'CAMPFIRE SONGS', name: 'Kicker', fontFamily: FONT_SANS, fontStyle: 'normal', fontSizePct: 0.022, color: '#e0e1dd', letterSpacing: 10, align: 'center', x: S / 2, y: 1040, width: 900 }),
+    ],
+  },
+  // ---------------------------------------------------------------- Study & focus
+  {
+    id: 'study-desk',
+    category: 'study',
+    label: 'Late Night Study',
+    description: 'Lamp-warm glow and a steaming mug',
+    canvas: canvas({ background: solid('#1b1b2f'), grain: { enabled: true, amount: 0.25 }, effects: fx({ vignette: 0.4, leak: { amount: 0.35, color: '#f6bd60', side: 'left' } }) }),
+    slots: [{ x: 580, y: 420, width: 560, height: 560, rotation: 0, style: { cornerRadius: 20, adjustments: { sepia: 0.2 } } }],
+    items: [
+      draw('Stars', [dot(120, 90, 8, '#ffffff', 0.8), dot(260, 170, 6, '#ffffff', 0.7), dot(950, 80, 7, '#ffffff', 0.8), dot(1010, 260, 6, '#ffffff', 0.6)]),
+      PHOTOS,
+      shape({ name: 'Mug', shape: 'rect', x: 170, y: 890, width: 150, height: 170, cornerRadius: 20, fill: '#e07a5f', fillEnabled: true, stroke: NO_STROKE }),
+      draw('Mug handle & steam', [pen(arc(250, 890, 42, -80, 80, 14), '#e07a5f', 14), pen([150, 780, 165, 750, 150, 720, 165, 690], '#ffffff', 5, 0.6), pen([190, 780, 205, 750, 190, 720, 205, 690], '#ffffff', 5, 0.6)]),
+      text('title', { text: 'study session', name: 'Title', fontFamily: FONT_MONO, fontStyle: 'bold', fontSizePct: 0.06, color: '#f6bd60', align: 'center', x: 650, y: 860, width: 700 }),
+      text('kicker', { text: 'lo-fi beats \u00b7 2 hours \u00b7 no lyrics', name: 'Kicker', fontFamily: FONT_MONO, fontStyle: 'normal', fontSizePct: 0.022, color: '#bfb8d8', align: 'center', x: 650, y: 945, width: 700 }),
+    ],
+  },
+  {
+    id: 'study-notebook',
+    category: 'study',
+    label: 'Notebook',
+    description: 'Lined paper, margin, taped photo, doodles',
+    canvas: canvas({ background: solid('#fffef7'), grain: { enabled: true, amount: 0.1 } }),
+    slots: [{ x: 600, y: 370, width: 520, height: 400, rotation: 4, style: { stroke: { color: '#ffffff', width: 12 }, shadow: true } }],
+    items: [
+      draw('Lines', [...Array.from({ length: 17 }, (_, i) => pen([0, 140 + i * 54, S, 140 + i * 54], '#a9c6e8', 2)), pen([150, 0, 150, S], '#f28b82', 3)]),
+      draw('Holes', [270, 540, 810].map((y) => dot(70, y, 40, '#e2e2dc'))),
+      PHOTOS,
+      shape({ name: 'Tape', shape: 'rect', x: 600, y: 170, width: 160, height: 44, rotation: -4, fill: '#f4ecd0', fillEnabled: true, opacity: 0.85, stroke: NO_STROKE }),
+      text('title', { text: 'Study Playlist', name: 'Title', fontFamily: FONT_HAND, fontStyle: 'bold', fontSizePct: 0.075, color: '#1d3557', align: 'center', x: 600, y: 720, width: 820, rotation: -2 }),
+      text('kicker', { text: 'finals week survival kit', name: 'Kicker', fontFamily: FONT_HAND, fontStyle: 'bold', fontSizePct: 0.042, color: '#e63946', align: 'center', x: 600, y: 830, width: 820 }),
+      draw('Doodles', [pen(star(930, 930, 40), '#1d3557', 5), pen(heart(270, 960, 50), '#e63946', 5), pen([380, 960, 520, 940], '#1d3557', 5), pen([500, 925, 520, 940, 500, 958], '#1d3557', 5)]),
+    ],
+  },
+  {
+    id: 'study-chalk',
+    category: 'study',
+    label: 'Chalkboard',
+    description: 'Wood-framed board with chalk doodles',
+    canvas: canvas({ background: solid('#2f4f3a'), grain: { enabled: true, amount: 0.35 }, effects: fx({ dust: 0.3 }) }),
+    slots: [{ x: 540, y: 380, width: 520, height: 420, rotation: -2, style: { stroke: { color: '#f1f1f1', width: 8 } } }],
+    items: [
+      shape({ name: 'Frame', shape: 'rect', x: S / 2, y: S / 2, width: S, height: S, fillEnabled: false, stroke: { width: 36, color: '#8b5e34' } }),
+      text('body', { text: 'E = mc\u00b2', name: 'Chalk', fontFamily: FONT_HAND, fontStyle: 'bold', fontSizePct: 0.04, color: '#f1f1f1', opacity: 0.75, align: 'center', x: 200, y: 110, width: 280, rotation: -8 }),
+      text('body', { text: '\u266a + \u266a = \u2665', name: 'Chalk', fontFamily: FONT_HAND, fontStyle: 'bold', fontSizePct: 0.04, color: '#f1f1f1', opacity: 0.75, align: 'center', x: 880, y: 115, width: 280, rotation: 6 }),
+      PHOTOS,
+      text('title', { text: 'Class Is In Session', name: 'Title', fontFamily: FONT_HAND, fontStyle: 'bold', fontSizePct: 0.065, color: '#ffffff', align: 'center', x: S / 2, y: 760, width: 960 }),
+      draw('Chalk underline', [pen(wave(280, 800, 815, 5, 120), '#ffffff', 6, 0.7)]),
+      text('kicker', { text: 'focus songs for homework', name: 'Kicker', fontFamily: FONT_HAND, fontStyle: 'bold', fontSizePct: 0.04, color: '#ffe08a', align: 'center', x: S / 2, y: 880, width: 900 }),
+    ],
+  },
+  {
+    id: 'study-sticky',
+    category: 'study',
+    label: 'Sticky Notes',
+    description: 'Corkboard, pinned photo and sticky notes',
+    canvas: canvas({ background: solid('#c9a66b'), grain: { enabled: true, amount: 0.45 } }),
+    slots: [{ x: 380, y: 400, width: 480, height: 480, rotation: -4, style: { stroke: { color: '#ffffff', width: 16 }, shadow: true } }],
+    items: [
+      PHOTOS,
+      shape({ name: 'Note', shape: 'rect', x: 820, y: 320, width: 300, height: 300, rotation: 5, fill: '#ffe66d', fillEnabled: true, shadow: true, stroke: NO_STROKE }),
+      text('body', { text: 'to do:\n\u2610 study\n\u2611 playlist', name: 'To-do', fontFamily: FONT_HAND, fontStyle: 'bold', fontSizePct: 0.036, color: '#333333', align: 'left', x: 820, y: 330, width: 250, rotation: 5 }),
+      shape({ name: 'Note', shape: 'rect', x: 800, y: 710, width: 290, height: 290, rotation: -6, fill: '#ffafcc', fillEnabled: true, shadow: true, stroke: NO_STROKE }),
+      text('kicker', { text: 'focus \u00b7 flow \u00b7 repeat', name: 'Kicker', fontFamily: FONT_HAND, fontStyle: 'bold', fontSizePct: 0.042, color: '#333333', align: 'center', x: 800, y: 710, width: 240, rotation: -6 }),
+      shape({ name: 'Note', shape: 'rect', x: 300, y: 845, width: 460, height: 220, rotation: 3, fill: '#a0c4ff', fillEnabled: true, shadow: true, stroke: NO_STROKE }),
+      text('title', { text: 'brain fuel', name: 'Title', fontFamily: FONT_HAND, fontStyle: 'bold', fontSizePct: 0.06, color: '#1d3557', align: 'center', x: 300, y: 845, width: 420, rotation: 3 }),
+      draw('Pins', [dot(380, 175, 26, '#e63946'), dot(820, 185, 22, '#3a86ff'), dot(800, 580, 22, '#2a9d8f'), dot(300, 755, 22, '#e63946')]),
     ],
   },
 ];
