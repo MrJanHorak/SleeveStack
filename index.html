@@ -4,10 +4,93 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="dark" />
-    <title>SleeveStack — Playlist Cover Studio</title>
+    <meta name="theme-color" content="#121212" />
+    <title>Free Spotify Playlist Cover Maker — SleeveStack</title>
+    <meta
+      name="description"
+      content="Make a Spotify playlist cover in your browser for free. 111 templates, photo collages, text, shapes and drawing, live previews at Spotify sizes, and a square JPG under 4 MB. No sign-up, nothing uploaded."
+    />
+    <link rel="canonical" href="https://sleevestack.netlify.app/" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="SleeveStack" />
+    <meta property="og:title" content="SleeveStack — free Spotify playlist cover maker" />
+    <meta property="og:description" content="Design a playlist cover in your browser: 111 templates, photos, text and shapes. Exports a square JPG ready for Spotify. Free, no sign-up, nothing uploaded." />
+    <meta property="og:url" content="https://sleevestack.netlify.app/" />
+    <meta property="og:image" content="https://sleevestack.netlify.app/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Playlist covers made with SleeveStack next to the words: free playlist cover maker" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="SleeveStack — free Spotify playlist cover maker" />
+    <meta name="twitter:description" content="Design a playlist cover in your browser. 111 templates, live Spotify previews, square JPG under 4 MB. Nothing uploaded." />
+    <meta name="twitter:image" content="https://sleevestack.netlify.app/og-image.png" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "SleeveStack",
+        "alternateName": "SleeveStack Playlist Cover Studio",
+        "url": "https://sleevestack.netlify.app/",
+        "description": "A free, browser-based editor for Spotify playlist covers: templates, photo collages, text, shapes, drawing and exports sized for Spotify. Everything runs on your device.",
+        "applicationCategory": "DesignApplication",
+        "operatingSystem": "Any (web browser)",
+        "browserRequirements": "Requires JavaScript and a modern browser",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "image": "https://sleevestack.netlify.app/og-image.png",
+        "featureList": [
+          "111 playlist cover templates by mood, genre, decade, season and occasion",
+          "Photo layouts, collages, polaroids and film strips",
+          "Text with bundled fonts, shapes, gradients and freehand drawing",
+          "Live previews at Spotify's 300, 120 and 48 px sizes",
+          "Square JPG or PNG export under Spotify's 4 MB limit",
+          "Series export: one design as a set of numbered covers",
+          "No account, no uploads: images stay on your device"
+        ]
+      }
+    </script>
+
+    <!-- Shown only until the editor loads (React replaces #root). Also what non-JS crawlers read. -->
+    <style>
+      .seo-intro { min-height: 100dvh; display: grid; place-items: center; margin: 0; padding: 24px; background: #121212; color: #e5e5e5; font: 15px/1.55 system-ui, -apple-system, 'Segoe UI', sans-serif; text-align: center; }
+      .seo-intro > div { max-width: 34rem; }
+      .seo-intro img { width: 44px; height: 44px; }
+      .seo-intro h1 { margin: 12px 0 6px; font-size: 1.6rem; line-height: 1.2; color: #fff; }
+      .seo-intro p { margin: 0 0 10px; color: #a3a3a3; }
+      .seo-intro ul { list-style: none; padding: 0; margin: 14px 0; font-size: 13px; color: #8a8a8a; }
+      .seo-intro a { color: #1ed760; }
+      .seo-intro small { color: #6b6b6b; font-size: 11px; }
+    </style>
   </head>
-  <body>
-    <div id="root"></div>
+  <body style="margin: 0; background: #121212">
+    <div id="root">
+      <main class="seo-intro">
+        <div>
+          <img src="/favicon.svg" alt="" />
+          <h1>Free Spotify playlist cover maker</h1>
+          <p>Design a cover for your playlist in the browser: start from 111 templates or your own photos, add text, shapes and doodles, check it at Spotify's sizes and export a square JPG under 4 MB.</p>
+          <p><strong>Loading the editor…</strong></p>
+          <ul>
+            <li>Templates for moods, genres, decades, seasons, kids, podcasts, workouts, travel and study</li>
+            <li>Photo collages, polaroids and film strips · bundled fonts · gradients · drawing</li>
+            <li>Free, no sign-up, and your images never leave your device</li>
+          </ul>
+          <p>
+            <a href="/guides/spotify-playlist-cover-size/">Spotify playlist cover size</a> ·
+            <a href="/guides/change-spotify-playlist-cover/">How to change a playlist cover</a> ·
+            <a href="/playlist-cover-templates/">Playlist cover templates</a>
+          </p>
+          <noscript><p>The editor needs JavaScript. The guides above work without it.</p></noscript>
+          <small>Not affiliated with or endorsed by Spotify.</small>
+        </div>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

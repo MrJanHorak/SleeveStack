@@ -84,13 +84,16 @@ export function StartScreen({
             card="w-[88px]"
             spread={30}
           />
-          <h2 className="mt-2 text-xl leading-tight font-black tracking-tight text-white">
+          <p className="mt-2 text-[10px] font-semibold tracking-[0.14em] text-[#1ed760] uppercase">
+            Free playlist cover maker
+          </p>
+          <h1 className="mt-1 text-xl leading-tight font-black tracking-tight text-white">
             Your playlist deserves
             <br />
             <span className="bg-gradient-to-r from-[#1ed760] via-[#4cc9f0] to-[#ff6fae] bg-clip-text text-transparent">
               a better cover.
             </span>
-          </h2>
+          </h1>
           <p className="mt-1.5 text-xs leading-relaxed text-neutral-400">
             Design it here, check it at Spotify sizes, export. Nothing leaves
             this device.
@@ -127,6 +130,23 @@ export function StartScreen({
             <CircleHelp size={13} /> How it works
           </button>
         </div>
+        <nav
+          aria-label="Guides"
+          className="flex flex-wrap justify-center gap-x-3 gap-y-1 border-t border-white/5 px-4 py-2.5 text-[11px] text-neutral-500"
+        >
+          <a className="hover:text-white" href="/guides/spotify-playlist-cover-size/">
+            Cover size guide
+          </a>
+          <a className="hover:text-white" href="/guides/change-spotify-playlist-cover/">
+            How to change a cover
+          </a>
+          <a className="hover:text-white" href="/playlist-cover-templates/">
+            All templates
+          </a>
+          <span className="w-full text-center text-[10px] text-neutral-600">
+            Not affiliated with Spotify.
+          </span>
+        </nav>
         <input
           ref={inputRef}
           type="file"

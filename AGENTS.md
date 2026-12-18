@@ -1,7 +1,8 @@
 # SleeveStack — agent notes
 
 Local-first Spotify playlist cover editor. React 19.3 + TypeScript 6.0 + Vite 8 + Tailwind v4 + react-konva 19.3 / Konva 10.
-Static bundle only (Vercel/Netlify, served at `/`). No backend.
+Static bundle at `/`, no backend. SEO: `index.html` meta/JSON-LD/static intro + `public/` (icons, og-image, sitemap, guide
+pages); new templates → update list + count in `public/playlist-cover-templates/` and the meta descriptions.
 
 ## Commands
 ```
@@ -92,8 +93,7 @@ Shift while rotating = 15° steps · Alt while dragging = no snapping · B draw 
 ## Roadmap
 - Phases 1–3 ✅ import/transform/export, layers/crop/snapping/inspector, text/layouts/mood/previews/autosave/`.sleeve`.
 - Phase 4 ✅ vector drawing layers (pen/marker/stroke eraser, mouse/pen/touch), README + screenshots.
-- Phase 5 ✅ phone layout < 900px (`App.tsx` compact shell: header menu, bottom sheets, tab bar),
-  pinch-zoom/two-finger pan in `CanvasStage`, `(pointer: coarse)` touch sizing in `index.css`.
+- Phase 5 ✅ phone layout < 900px (`App.tsx` compact shell), pinch-zoom/pan in `CanvasStage`, `(pointer: coarse)` sizing.
 - Phase 6 ✅ shapes + stamps/gradients, bundled fonts, resize snapping, 111 templates + gallery, photo/canvas effects, user-saved templates, readability check, StartScreen/sample art, HelpDialog.
   Template confetti/snow = one `DrawingLayer` with `decoration: true` (replaced by the next template).
 - Multi-select ✅ (`utils/align.ts`; group drag/transform ends batch into one history entry). Series export ✅ (SeriesExport: transient text edit → render → `revert`).
