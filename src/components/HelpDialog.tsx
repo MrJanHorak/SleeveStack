@@ -153,12 +153,12 @@ const DATA: { icon: LucideIcon; title: string; text: string }[] = [
   {
     icon: BookmarkPlus,
     title: "Saved templates",
-    text: "Your own templates keep layout, colours, text and drawings, but no photos. They stay in this browser.",
+    text: "Your own templates keep layout, colours, text and drawings, but no photos. Move or share them as a .sleeve file (My templates → Export all).",
   },
   {
     icon: Save,
     title: "Backups",
-    text: "Save backup downloads a .sleeve file (layers + original photos) to open on any device.",
+    text: "Save backup downloads a .sleeve file (layers, original photos and, if you like, your templates) to open on any device.",
   },
   {
     icon: Trash2,

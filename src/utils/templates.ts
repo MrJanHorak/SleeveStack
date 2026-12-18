@@ -28,6 +28,22 @@ export type UserTemplateId = `user-${string}`;
 export type TemplateId = BuiltinTemplateId | UserTemplateId;
 
 export type BuiltinTemplateId =
+  | 'kids-crayon'
+  | 'kids-lullaby'
+  | 'kids-dino'
+  | 'kids-space'
+  | 'kids-rainbow'
+  | 'kids-abc'
+  | 'kids-ocean'
+  | 'podcast-classic'
+  | 'podcast-wave'
+  | 'podcast-duo'
+  | 'podcast-crime'
+  | 'podcast-news'
+  | 'book-classic'
+  | 'book-thriller'
+  | 'book-romance'
+  | 'book-fantasy'
   | 'diner-50s'
   | 'psych-60s'
   | 'mod-60s'
@@ -120,7 +136,7 @@ export type TemplateItem =
   /** Many small marks (confetti, snow, sparkles) as one vector drawing layer. */
   | { kind: 'drawing'; name: string; strokes: DrawStroke[]; props?: Partial<Omit<DrawingLayer, 'id' | 'type' | 'strokes' | 'decoration'>> };
 
-export type TemplateCategory = 'mine' | 'bold' | 'mood' | 'style' | 'music' | 'genre' | 'decade' | 'photo' | 'occasion';
+export type TemplateCategory = 'mine' | 'bold' | 'mood' | 'style' | 'music' | 'genre' | 'decade' | 'photo' | 'occasion' | 'kids' | 'spoken';
 
 export const TEMPLATE_CATEGORIES: readonly { id: TemplateCategory; label: string }[] = [
   { id: 'photo', label: 'Photo & film' },
@@ -131,6 +147,8 @@ export const TEMPLATE_CATEGORIES: readonly { id: TemplateCategory; label: string
   { id: 'genre', label: 'Genres' },
   { id: 'decade', label: 'Decades' },
   { id: 'occasion', label: 'Occasions' },
+  { id: 'kids', label: 'Kids' },
+  { id: 'spoken', label: 'Podcasts & books' },
 ];
 
 export interface Template {
@@ -291,6 +309,34 @@ function sprig(x: number, y: number, len: number, deg: number, color: string): D
     }
   }
   return out;
+}
+
+/** A cartoon cloud outline `w` px wide, centred on (cx, cy). */
+function cloud(cx: number, cy: number, w: number): number[] {
+  const r = w / 4;
+  const pts = [...arc(cx - r * 1.2, cy, r * 0.8, 180, 300, 10), ...arc(cx, cy - r * 0.35, r * 1.05, 210, 330, 12), ...arc(cx + r * 1.2, cy, r * 0.8, 240, 360, 10)];
+  return [...pts, cx + r * 2, cy, cx - r * 2, cy, pts[0], pts[1]];
+}
+
+/** A simple fish outline facing left, body radius `size`. */
+function fish(x: number, y: number, size: number): number[] {
+  const body = arc(x, y, size, 35, 325, 20);
+  return [...body, x + size * 1.6, y - size * 0.6, x + size * 1.6, y + size * 0.6, body[0], body[1]];
+}
+
+/** Studio microphone on a stand: a rounded capsule plus drawn grille and stand. */
+function microphone(cx: number, cy: number, color: string): TemplateItem[] {
+  return [
+    shape({ name: 'Microphone', shape: 'rect', x: cx, y: cy, width: 110, height: 180, cornerRadius: 55, fill: color, fillEnabled: true, stroke: NO_STROKE }),
+    draw('Mic stand', [
+      pen([cx - 30, cy - 40, cx + 30, cy - 40], '#ffffff', 5, 0.6),
+      pen([cx - 34, cy - 5, cx + 34, cy - 5], '#ffffff', 5, 0.6),
+      pen([cx - 30, cy + 30, cx + 30, cy + 30], '#ffffff', 5, 0.6),
+      pen(arc(cx, cy + 10, 85, 0, 180, 20), color, 12),
+      pen([cx, cy + 95, cx, cy + 180], color, 12),
+      pen([cx - 65, cy + 180, cx + 65, cy + 180], color, 14),
+    ]),
+  ];
 }
 
 const outside = (cx: number, cy: number, r: number) => (x: number, y: number) => Math.hypot(x - cx, y - cy) < r;
@@ -1178,7 +1224,7 @@ export const TEMPLATES: readonly Template[] = [
     canvas: canvas({ background: solid('#f4e1c1'), grain: { enabled: true, amount: 0.3 }, effects: fx({ dust: 0.15 }) }),
     slots: [{ x: 690, y: 390, width: 500, height: 500, rotation: 0, style: { cornerRadius: 120, adjustments: { sepia: 0.35, saturation: -0.1 } } }],
     items: [
-      draw('Rainbow', ['#8c3b1f', '#d9631e', '#f19a24', '#f5c542'].map((c, i) => pen(arc(0, S, 560 - i * 60, 270, 360, 40), c, 62))),
+      draw('Rainbow', ['#8c3b1f', '#d9631e', '#f19a24', '#f5c542'].map((c, i) => pen(arc(0, S, 500 - i * 60, 270, 360, 40), c, 62))),
       PHOTOS,
       text('title', { text: 'Groovy', name: 'Title', fontFamily: FONT_HEAVY, fontStyle: 'bold', fontSizePct: 0.13, color: '#8c3b1f', align: 'center', x: 720, y: 815, width: 680 }),
       text('kicker', { text: 'GOOD TIMES · 1974', name: 'Kicker', fontFamily: FONT_SANS, fontStyle: 'bold', fontSizePct: 0.026, color: '#d9631e', letterSpacing: 6, align: 'center', x: 720, y: 920, width: 680 }),
@@ -1595,6 +1641,295 @@ export const TEMPLATES: readonly Template[] = [
       text('kicker', { text: 'SHOEGAZE · DREAM POP', name: 'Kicker', fontFamily: FONT_SANS, fontStyle: 'normal', fontSizePct: 0.022, color: '#ffffff', letterSpacing: 10, align: 'center', x: S / 2, y: 610, width: 900, shadow: true }),
     ],
   },
+  // ---------------------------------------------------------------- Kids
+  {
+    id: 'kids-crayon',
+    category: 'kids',
+    label: 'Crayon Doodles',
+    description: 'Crayon sun, clouds and grass on white paper',
+    canvas: canvas({ background: solid('#fffdf5'), grain: { enabled: true, amount: 0.1 } }),
+    slots: [{ x: 540, y: 500, width: 540, height: 540, rotation: -3, style: { cornerRadius: 60, stroke: { color: '#ff595e', width: 16 } } }],
+    items: [
+      draw('Crayon sun', [
+        pen(arc(150, 150, 70, 0, 360, 36), '#ffca3a', 14),
+        ...Array.from({ length: 8 }, (_, i) => {
+          const a = (i * 45 * Math.PI) / 180;
+          return pen([150 + Math.cos(a) * 92, 150 + Math.sin(a) * 92, 150 + Math.cos(a) * 128, 150 + Math.sin(a) * 128], '#ffca3a', 10);
+        }),
+      ]),
+      draw('Clouds', [pen(cloud(860, 160, 220), '#8ecae6', 10), pen(cloud(930, 420, 140), '#8ecae6', 8)]),
+      draw('Grass', [pen(zigzag(-20, 1100, 1055, 18, 24), '#8ac926', 10)]),
+      PHOTOS,
+      text('title', { text: 'sing-along songs', name: 'Title', fontFamily: FONT_HAND, fontStyle: 'bold', fontSizePct: 0.07, color: '#1982c4', align: 'center', x: S / 2, y: 860, width: 1040 }),
+      text('kicker', { text: 'for little ears \u266a', name: 'Kicker', fontFamily: FONT_HAND, fontStyle: 'bold', fontSizePct: 0.04, color: '#ff595e', align: 'center', x: S / 2, y: 960, width: 900 }),
+    ],
+  },
+  {
+    id: 'kids-lullaby',
+    category: 'kids',
+    label: 'Lullaby',
+    description: 'Crescent moon, stars and a cloud bank',
+    canvas: canvas({ background: { kind: 'gradient', from: '#1d2b53', to: '#3d5a99', angle: 90 }, grain: { enabled: true, amount: 0.1 } }),
+    slots: [{ x: 460, y: 500, width: 460, height: 460, rotation: 0, style: { cornerRadius: 'circle', stroke: { color: '#ffffff', width: 10 }, adjustments: { glow: 0.3, saturation: -0.15 } } }],
+    items: [
+      shape({ name: 'Moon', shape: 'ellipse', x: 840, y: 210, width: 230, height: 230, fill: '#fff3b0', fillEnabled: true, stroke: NO_STROKE }),
+      shape({ name: 'Moon shadow', shape: 'ellipse', x: 905, y: 170, width: 210, height: 210, fill: '#21305c', fillEnabled: true, stroke: NO_STROKE }),
+      draw('Stars', [pen(star(180, 160, 34), '#fff3b0', 6), pen(star(620, 110, 24), '#fff3b0', 5), pen(star(960, 520, 28), '#fff3b0', 5), dot(330, 90, 10, '#ffffff'), dot(720, 260, 8, '#ffffff'), dot(120, 420, 9, '#ffffff'), dot(980, 360, 8, '#ffffff')]),
+      PHOTOS,
+      shape({ name: 'Cloud', shape: 'ellipse', x: 190, y: 890, width: 440, height: 170, fill: '#ffffff', fillEnabled: true, opacity: 0.95, stroke: NO_STROKE }),
+      shape({ name: 'Cloud', shape: 'ellipse', x: 890, y: 890, width: 460, height: 170, fill: '#ffffff', fillEnabled: true, opacity: 0.95, stroke: NO_STROKE }),
+      shape({ name: 'Cloud', shape: 'ellipse', x: 540, y: 930, width: 640, height: 200, fill: '#ffffff', fillEnabled: true, stroke: NO_STROKE }),
+      text('title', { text: 'sleepy time', name: 'Title', fontFamily: FONT_SERIF, fontStyle: 'italic bold', fontSizePct: 0.08, color: '#3d5a99', align: 'center', x: S / 2, y: 905, width: 800 }),
+      text('kicker', { text: 'lullabies & bedtime songs', name: 'Kicker', fontFamily: FONT_HAND, fontStyle: 'bold', fontSizePct: 0.032, color: '#3d5a99', align: 'center', x: S / 2, y: 985, width: 700 }),
+    ],
+  },
+  {
+    id: 'kids-dino',
+    category: 'kids',
+    label: 'Dino Stomp',
+    description: 'Spiky green with giant footprints',
+    canvas: canvas({ background: solid('#b5e48c'), grain: { enabled: true, amount: 0.15 } }),
+    slots: [{ x: 540, y: 470, width: 540, height: 540, rotation: 0, style: { cornerRadius: 50, stroke: { color: '#ffffff', width: 14 }, shadow: true } }],
+    items: [
+      draw('Spikes', [pen(zigzag(-20, 1100, 80, 40, 70), '#52b69a', 22)]),
+      draw(
+        'Footprints',
+        (
+          [
+            [150, 330],
+            [230, 560],
+            [140, 780],
+            [935, 300],
+            [860, 560],
+            [950, 790],
+          ] as const
+        ).flatMap(([x, y]) => [dot(x, y, 50, '#52b69a', 0.6), dot(x - 24, y - 38, 20, '#52b69a', 0.6), dot(x, y - 46, 20, '#52b69a', 0.6), dot(x + 24, y - 38, 20, '#52b69a', 0.6)]),
+      ),
+      PHOTOS,
+      text('title', { text: 'DINO STOMP', name: 'Title', fontFamily: FONT_HEAVY, fontStyle: 'bold', fontSizePct: 0.11, color: '#1e6091', align: 'center', x: S / 2, y: 870, width: 1040 }),
+      text('kicker', { text: 'roar-some songs for kids', name: 'Kicker', fontFamily: FONT_HAND, fontStyle: 'bold', fontSizePct: 0.04, color: '#184e77', align: 'center', x: S / 2, y: 975, width: 900 }),
+    ],
+  },
+  {
+    id: 'kids-space',
+    category: 'kids',
+    label: 'Blast Off',
+    description: 'A porthole photo among planets and stars',
+    canvas: canvas({ background: { kind: 'gradient', from: '#0b1d51', to: '#2a0a4a', angle: 135 } }),
+    slots: [{ x: 520, y: 450, width: 520, height: 520, rotation: 0, style: { cornerRadius: 'circle', stroke: { color: '#c0c7d1', width: 30 }, shadow: true } }],
+    items: [
+      scatter('Stars', 404, 60, (x, y) => Math.hypot(x - 520, y - 450) < 300 || y > 800, (x, y, r) => dot(x, y, 4 + Math.round(r() * 7), '#ffffff', 0.6 + r() * 0.4)),
+      shape({ name: 'Planet', shape: 'ellipse', x: 910, y: 170, width: 210, height: 210, fill: '#ff9f1c', fillEnabled: true, stroke: NO_STROKE }),
+      shape({ name: 'Planet ring', shape: 'ellipse', x: 910, y: 170, width: 340, height: 80, rotation: -20, fillEnabled: false, stroke: { width: 10, color: '#ffd166' } }),
+      shape({ name: 'Moon', shape: 'ellipse', x: 150, y: 760, width: 110, height: 110, fill: '#2ec4b6', fillEnabled: true, stroke: NO_STROKE }),
+      PHOTOS,
+      draw('Bolts', Array.from({ length: 8 }, (_, i) => dot(520 + Math.cos((i * Math.PI) / 4) * 245, 450 + Math.sin((i * Math.PI) / 4) * 245, 14, '#8d99ae'))),
+      text('title', { text: 'BLAST OFF!', name: 'Title', fontFamily: FONT_HEAVY, fontStyle: 'italic bold', fontSizePct: 0.11, color: '#ffd166', align: 'center', x: S / 2, y: 860, width: 1040 }),
+      text('kicker', { text: 'space songs for little astronauts', name: 'Kicker', fontFamily: FONT_SANS, fontStyle: 'bold', fontSizePct: 0.024, color: '#ffffff', letterSpacing: 2, align: 'center', x: S / 2, y: 965, width: 1000 }),
+    ],
+  },
+  {
+    id: 'kids-rainbow',
+    category: 'kids',
+    label: 'Rainbow Fun',
+    description: 'A big rainbow over a round photo',
+    canvas: canvas({ background: solid('#e0f7ff') }),
+    slots: [{ x: 540, y: 560, width: 400, height: 400, rotation: 0, style: { cornerRadius: 'circle', stroke: { color: '#ffffff', width: 12 }, shadow: true } }],
+    items: [
+      draw('Rainbow', ['#ff595e', '#ff924c', '#ffca3a', '#8ac926', '#1982c4', '#6a4c93'].map((c, i) => pen(arc(540, 620, 470 - i * 40, 180, 360, 48), c, 42))),
+      shape({ name: 'Cloud', shape: 'ellipse', x: 110, y: 640, width: 260, height: 120, fill: '#ffffff', fillEnabled: true, stroke: NO_STROKE }),
+      shape({ name: 'Cloud', shape: 'ellipse', x: 970, y: 640, width: 260, height: 120, fill: '#ffffff', fillEnabled: true, stroke: NO_STROKE }),
+      PHOTOS,
+      text('title', { text: 'rainbow songs', name: 'Title', fontFamily: FONT_HEAVY, fontStyle: 'bold', fontSizePct: 0.09, color: '#ff595e', align: 'center', x: S / 2, y: 860, width: 1040 }),
+      text('kicker', { text: 'happy music for happy kids', name: 'Kicker', fontFamily: FONT_HAND, fontStyle: 'bold', fontSizePct: 0.04, color: '#1982c4', align: 'center', x: S / 2, y: 960, width: 900 }),
+    ],
+  },
+  {
+    id: 'kids-abc',
+    category: 'kids',
+    label: 'ABC Blocks',
+    description: 'Wooden letter blocks under your photo',
+    canvas: canvas({ background: solid('#fff1e6'), grain: { enabled: true, amount: 0.12 } }),
+    slots: [{ x: 540, y: 370, width: 640, height: 480, rotation: 0, style: { cornerRadius: 30, stroke: { color: '#ffffff', width: 12 }, shadow: true } }],
+    items: [
+      PHOTOS,
+      ...(
+        [
+          [330, 'A', '#ff595e', -6],
+          [540, 'B', '#ffca3a', 3],
+          [750, 'C', '#1982c4', -2],
+        ] as const
+      ).flatMap(([x, letter, fill, rotation]) => [
+        shape({ name: `${letter} block`, shape: 'rect', x, y: 760, width: 170, height: 170, rotation, cornerRadius: 18, fill, fillEnabled: true, shadow: true, stroke: NO_STROKE }),
+        text('body', { text: letter, name: `Letter ${letter}`, fontFamily: FONT_HEAVY, fontStyle: 'bold', fontSizePct: 0.11, color: '#ffffff', align: 'center', x, y: 760, width: 170, rotation }),
+      ]),
+      text('title', { text: 'Learn & Sing', name: 'Title', fontFamily: FONT_HAND, fontStyle: 'bold', fontSizePct: 0.065, color: '#6a4c93', align: 'center', x: S / 2, y: 940, width: 1000 }),
+      text('kicker', { text: 'SONGS FOR GROWING MINDS', name: 'Kicker', fontFamily: FONT_SANS, fontStyle: 'bold', fontSizePct: 0.022, color: '#8a6a4f', letterSpacing: 6, align: 'center', x: S / 2, y: 1025, width: 900 }),
+    ],
+  },
+  {
+    id: 'kids-ocean',
+    category: 'kids',
+    label: 'Under the Sea',
+    description: 'Bubbles, little fish and waves',
+    canvas: canvas({ background: { kind: 'gradient', from: '#4cc9f0', to: '#1d3557', angle: 90 } }),
+    slots: [{ x: 540, y: 470, width: 500, height: 500, rotation: 0, style: { cornerRadius: 'circle', stroke: { color: '#ffffff', width: 12 } } }],
+    items: [
+      draw('Waves', [pen(wave(-20, 1100, 60, 16, 180), '#ffffff', 8, 0.8), pen(wave(-20, 1100, 100, 12, 140), '#ffffff', 6, 0.5)]),
+      scatter('Bubbles', 77, 22, (x, y) => Math.hypot(x - 540, y - 470) < 290 || y > 790 || y < 150, (x, y, r) => pen(arc(x, y, 8 + r() * 18, 0, 360, 20), '#ffffff', 4, 0.7)),
+      draw('Fish', [pen(fish(170, 300, 46), '#ffd166', 9), pen(fish(900, 640, 56), '#ff8fab', 9), pen(fish(880, 230, 34), '#90e0ef', 8)]),
+      PHOTOS,
+      text('title', { text: 'Splash Songs', name: 'Title', fontFamily: FONT_HEAVY, fontStyle: 'bold', fontSizePct: 0.1, color: '#ffffff', align: 'center', x: S / 2, y: 860, width: 1040, shadow: true }),
+      text('kicker', { text: 'sea shanties & bath-time bops', name: 'Kicker', fontFamily: FONT_HAND, fontStyle: 'bold', fontSizePct: 0.04, color: '#ffd166', align: 'center', x: S / 2, y: 965, width: 900 }),
+    ],
+  },
+  // ---------------------------------------------------------------- Podcasts & audiobooks
+  {
+    id: 'podcast-classic',
+    category: 'spoken',
+    label: 'Podcast Show',
+    description: 'Bold colour, round host photo, a microphone',
+    canvas: canvas({ background: solid('#ff5a36'), grain: { enabled: true, amount: 0.1 } }),
+    slots: [{ x: 620, y: 520, width: 580, height: 580, rotation: 0, style: { cornerRadius: 'circle', adjustments: { contrast: 10 } } }],
+    items: [
+      PHOTOS,
+      ...microphone(175, 680, '#111111'),
+      text('title', { text: 'THE BIG TALK', name: 'Title', fontFamily: FONT_HEAVY, fontStyle: 'bold', fontSizePct: 0.1, color: '#111111', align: 'center', x: S / 2, y: 120, width: 1040 }),
+      text('kicker', { text: 'EPISODE 01 \u00b7 NEW EVERY MONDAY', name: 'Kicker', fontFamily: FONT_MONO, fontStyle: 'bold', fontSizePct: 0.024, color: '#111111', letterSpacing: 3, align: 'center', x: S / 2, y: 1005, width: 1000 }),
+    ],
+  },
+  {
+    id: 'podcast-wave',
+    category: 'spoken',
+    label: 'Waveform',
+    description: 'Dark, techy, a big audio waveform',
+    canvas: canvas({ background: solid('#0f172a'), grain: { enabled: true, amount: 0.1 } }),
+    slots: [{ x: 540, y: 330, width: 360, height: 360, rotation: 0, style: { cornerRadius: 'circle', stroke: { color: '#38bdf8', width: 6 } } }],
+    items: [
+      draw(
+        'Waveform',
+        Array.from({ length: 40 }, (_, i) => {
+          const h = 16 + Math.abs(Math.sin(i * 0.7) * Math.cos(i * 0.23)) * 130;
+          return pen([40 + i * 25.6, 760 - h, 40 + i * 25.6, 760 + h], i > 12 && i < 27 ? '#38bdf8' : '#1e6f9f', 12);
+        }),
+      ),
+      PHOTOS,
+      text('kicker', { text: 'PODCAST \u00b7 SEASON 2', name: 'Kicker', fontFamily: FONT_MONO, fontStyle: 'bold', fontSizePct: 0.022, color: '#38bdf8', letterSpacing: 6, align: 'center', x: S / 2, y: 80, width: 900 }),
+      text('title', { text: 'deep dive', name: 'Title', fontFamily: FONT_MONO, fontStyle: 'bold', fontSizePct: 0.07, color: '#ffffff', align: 'center', x: S / 2, y: 990, width: 1000 }),
+    ],
+  },
+  {
+    id: 'podcast-duo',
+    category: 'spoken',
+    label: 'Two Hosts',
+    description: 'Two round photos and a big ampersand',
+    canvas: canvas({ background: solid('#fde68a'), grain: { enabled: true, amount: 0.1 } }),
+    slots: [
+      { x: 290, y: 440, width: 400, height: 400, rotation: 0, style: { cornerRadius: 'circle', stroke: { color: '#111111', width: 10 } } },
+      { x: 790, y: 440, width: 400, height: 400, rotation: 0, style: { cornerRadius: 'circle', stroke: { color: '#111111', width: 10 } } },
+    ],
+    items: [
+      text('kicker', { text: 'EP. 42', name: 'Kicker', fontFamily: FONT_MONO, fontStyle: 'bold', fontSizePct: 0.026, color: '#111111', letterSpacing: 4, align: 'center', x: S / 2, y: 110, width: 400 }),
+      PHOTOS,
+      text('body', { text: '&', name: 'Ampersand', fontFamily: FONT_SERIF, fontStyle: 'italic bold', fontSizePct: 0.14, color: '#ef4444', align: 'center', x: 540, y: 450, width: 200, shadow: true }),
+      text('title', { text: 'OFF THE RECORD', name: 'Title', fontFamily: FONT_HEAVY, fontStyle: 'bold', fontSizePct: 0.085, color: '#111111', align: 'center', x: S / 2, y: 790, width: 1040 }),
+      text('body', { text: 'a conversation podcast', name: 'Tagline', fontFamily: FONT_HAND, fontStyle: 'bold', fontSizePct: 0.04, color: '#ef4444', align: 'center', x: S / 2, y: 895, width: 900 }),
+    ],
+  },
+  {
+    id: 'podcast-crime',
+    category: 'spoken',
+    label: 'True Crime',
+    description: 'Case-file photo, red tape, typewriter type',
+    canvas: canvas({ background: solid('#0d0d0d'), grain: { enabled: true, amount: 0.35 }, effects: fx({ vignette: 0.5, dust: 0.3 }) }),
+    slots: [{ x: 540, y: 410, width: 700, height: 520, rotation: -2, style: { adjustments: { grayscale: true, contrast: 40, brightness: -0.1 } } }],
+    items: [
+      PHOTOS,
+      shape({ name: 'Tape', shape: 'rect', x: 540, y: 690, width: 1240, height: 70, rotation: -6, fill: '#d00000', fillEnabled: true, stroke: NO_STROKE }),
+      text('body', { text: 'CASE FILE \u00b7 CASE FILE \u00b7 CASE FILE \u00b7 CASE FILE', name: 'Tape text', fontFamily: FONT_MONO, fontStyle: 'bold', fontSizePct: 0.03, color: '#111111', letterSpacing: 4, align: 'center', x: 540, y: 690, width: 1240, rotation: -6 }),
+      text('title', { text: 'COLD CASE', name: 'Title', fontFamily: FONT_CONDENSED, fontStyle: 'normal', fontSizePct: 0.13, color: '#f1f1f1', letterSpacing: 4, align: 'center', x: S / 2, y: 880, width: 1040 }),
+      text('kicker', { text: 'a true crime podcast \u00b7 CASE #014', name: 'Kicker', fontFamily: FONT_MONO, fontStyle: 'normal', fontSizePct: 0.024, color: '#e5383b', letterSpacing: 3, align: 'center', x: S / 2, y: 990, width: 1000 }),
+    ],
+  },
+  {
+    id: 'podcast-news',
+    category: 'spoken',
+    label: 'Daily Brief',
+    description: 'Clean news look with a banner and rule',
+    canvas: canvas({ background: solid('#f8fafc') }),
+    slots: [{ x: 540, y: 450, width: 1000, height: 500, rotation: 0, style: { adjustments: { saturation: -0.1 } } }],
+    items: [
+      shape({ name: 'Banner', shape: 'rect', x: S / 2, y: 80, width: S, height: 160, fill: '#1e3a8a', fillEnabled: true, stroke: NO_STROKE }),
+      text('kicker', { text: 'THE MORNING', name: 'Kicker', fontFamily: FONT_SANS, fontStyle: 'bold', fontSizePct: 0.032, color: '#ffffff', letterSpacing: 12, align: 'center', x: S / 2, y: 85, width: 1000 }),
+      PHOTOS,
+      text('title', { text: 'Daily Brief', name: 'Title', fontFamily: FONT_SERIF, fontStyle: 'bold', fontSizePct: 0.1, color: '#0f172a', align: 'center', x: S / 2, y: 820, width: 1040 }),
+      shape({ name: 'Rule', shape: 'line', x: S / 2, y: 905, width: 600, height: 10, stroke: { width: 4, color: '#1e3a8a' } }),
+      text('body', { text: 'NEWS \u00b7 15 MIN \u00b7 EVERY WEEKDAY', name: 'Details', fontFamily: FONT_MONO, fontStyle: 'normal', fontSizePct: 0.024, color: '#64748b', letterSpacing: 3, align: 'center', x: S / 2, y: 960, width: 1000 }),
+    ],
+  },
+  {
+    id: 'book-classic',
+    category: 'spoken',
+    label: 'Classic Novel',
+    description: 'Cloth-bound book cover with gold frames',
+    canvas: canvas({ background: solid('#7b2d26'), grain: { enabled: true, amount: 0.35 }, effects: fx({ vignette: 0.3 }) }),
+    slots: [{ x: 540, y: 530, width: 380, height: 480, rotation: 0, style: { cornerRadius: 190, stroke: { color: '#d4af37', width: 6 }, adjustments: { sepia: 0.5 } } }],
+    items: [
+      shape({ name: 'Gold frame', shape: 'rect', x: S / 2, y: S / 2, width: 980, height: 980, fillEnabled: false, stroke: { width: 6, color: '#d4af37' } }),
+      shape({ name: 'Gold frame', shape: 'rect', x: S / 2, y: S / 2, width: 940, height: 940, fillEnabled: false, stroke: { width: 2, color: '#d4af37' } }),
+      text('title', { text: 'The Long Way Home', name: 'Title', fontFamily: FONT_SERIF, fontStyle: 'bold', fontSizePct: 0.065, color: '#f3e3b5', align: 'center', x: S / 2, y: 175, width: 820 }),
+      text('kicker', { text: 'A NOVEL', name: 'Kicker', fontFamily: FONT_SANS, fontStyle: 'normal', fontSizePct: 0.022, color: '#d4af37', letterSpacing: 14, align: 'center', x: S / 2, y: 255, width: 600 }),
+      PHOTOS,
+      draw('Ornament', [pen([400, 840, 500, 840], '#d4af37', 3), pen([580, 840, 680, 840], '#d4af37', 3), pen([540, 822, 558, 840, 540, 858, 522, 840, 540, 822], '#d4af37', 4)]),
+      text('body', { text: 'E. M. WRIGHT', name: 'Author', fontFamily: FONT_SERIF, fontStyle: 'normal', fontSizePct: 0.034, color: '#f3e3b5', letterSpacing: 8, align: 'center', x: S / 2, y: 910, width: 800 }),
+    ],
+  },
+  {
+    id: 'book-thriller',
+    category: 'spoken',
+    label: 'Thriller',
+    description: 'Dark full-bleed photo, huge condensed title',
+    canvas: canvas({ background: solid('#000000'), grain: { enabled: true, amount: 0.3 }, effects: fx({ vignette: 0.6 }) }),
+    slots: [{ x: 540, y: 540, width: 1080, height: 1080, rotation: 0, style: { adjustments: { grayscale: true, contrast: 30, brightness: -0.2 } } }],
+    items: [
+      PHOTOS,
+      text('kicker', { text: 'THE NEW THRILLER', name: 'Kicker', fontFamily: FONT_SANS, fontStyle: 'bold', fontSizePct: 0.024, color: '#e63946', letterSpacing: 10, align: 'center', x: S / 2, y: 110, width: 900 }),
+      text('title', { text: 'NO WAY OUT', name: 'Title', fontFamily: FONT_CONDENSED, fontStyle: 'normal', fontSizePct: 0.17, color: '#ffffff', letterSpacing: 2, align: 'center', x: S / 2, y: 740, width: 1040, shadow: true }),
+      shape({ name: 'Rule', shape: 'line', x: S / 2, y: 855, width: 300, height: 10, stroke: { width: 6, color: '#e63946' } }),
+      text('body', { text: 'J. R. BLACKWOOD', name: 'Author', fontFamily: FONT_SANS, fontStyle: 'bold', fontSizePct: 0.04, color: '#ffffff', letterSpacing: 12, align: 'center', x: S / 2, y: 950, width: 1000, shadow: true }),
+    ],
+  },
+  {
+    id: 'book-romance',
+    category: 'spoken',
+    label: 'Romance',
+    description: 'Blush pink, glowing arch, script title',
+    canvas: canvas({ background: { kind: 'gradient', from: '#ffe5ec', to: '#ffc2d1', angle: 90 }, grain: { enabled: true, amount: 0.1 } }),
+    slots: [{ x: 540, y: 450, width: 520, height: 660, rotation: 0, style: { cornerRadius: 260, stroke: { color: '#ffffff', width: 10 }, adjustments: { glow: 0.35, brightness: 0.05 } } }],
+    items: [
+      text('kicker', { text: 'an audiobook', name: 'Kicker', fontFamily: FONT_SERIF, fontStyle: 'italic', fontSizePct: 0.03, color: '#ff4d6d', align: 'center', x: S / 2, y: 70, width: 600 }),
+      PHOTOS,
+      draw('Hearts', [pen(heart(200, 300, 60), '#ff4d6d', 7), pen(heart(880, 620, 70), '#ff4d6d', 7), pen(heart(860, 220, 36), '#c9184a', 6)]),
+      text('title', { text: 'Summer Hearts', name: 'Title', fontFamily: FONT_HAND, fontStyle: 'bold', fontSizePct: 0.08, color: '#c9184a', align: 'center', x: S / 2, y: 865, width: 1040 }),
+      text('body', { text: 'ROSE ADAIR', name: 'Author', fontFamily: FONT_SERIF, fontStyle: 'normal', fontSizePct: 0.032, color: '#a4133c', letterSpacing: 10, align: 'center', x: S / 2, y: 965, width: 800 }),
+    ],
+  },
+  {
+    id: 'book-fantasy',
+    category: 'spoken',
+    label: 'Fantasy',
+    description: 'Deep green and gold, an arched window, stars',
+    canvas: canvas({ background: { kind: 'gradient', from: '#0b3d2e', to: '#06201a', angle: 90 }, grain: { enabled: true, amount: 0.2 }, effects: fx({ vignette: 0.4 }) }),
+    slots: [{ x: 540, y: 440, width: 500, height: 640, rotation: 0, style: { cornerRadius: 250, stroke: { color: '#d4af37', width: 8 }, adjustments: { glow: 0.25 } } }],
+    items: [
+      draw('Arch ornament', [pen(arc(540, 370, 300, 180, 360, 48), '#d4af37', 4), pen(arc(540, 370, 320, 195, 345, 40), '#d4af37', 2)]),
+      draw('Stars', [...burst(170, 200, 40, '#e9c46a'), ...burst(910, 260, 30, '#e9c46a'), ...burst(160, 620, 26, '#e9c46a'), ...burst(920, 640, 44, '#e9c46a')]),
+      PHOTOS,
+      text('title', { text: 'The Ember Crown', name: 'Title', fontFamily: FONT_SERIF, fontStyle: 'bold', fontSizePct: 0.075, color: '#e9c46a', align: 'center', x: S / 2, y: 860, width: 1040 }),
+      text('kicker', { text: 'BOOK ONE', name: 'Kicker', fontFamily: FONT_SANS, fontStyle: 'normal', fontSizePct: 0.022, color: '#d4af37', letterSpacing: 14, align: 'center', x: S / 2, y: 945, width: 600 }),
+      text('body', { text: 'L. K. ASHFORD', name: 'Author', fontFamily: FONT_SERIF, fontStyle: 'normal', fontSizePct: 0.03, color: '#e9c46a', letterSpacing: 8, align: 'center', x: S / 2, y: 1010, width: 800 }),
+    ],
+  },
 ];
 
 let userTemplates: readonly Template[] = [];
@@ -1646,14 +1981,24 @@ export function buildTemplate(template: Template, doc: Project, fit: (t: TextLay
   // The user's own drawings stay; a previous template's confetti/snow/sparkles is replaced.
   const drawings = doc.layers.filter((l) => l.type === 'drawing' && !l.decoration);
 
-  // Carry the user's words over: top-most text → title, next → kicker.
+  // Carry the user's words over. A previous template's layers are named Title / Kicker, so those
+  // keep their role even when the kicker sits above the title; otherwise top-most visible text →
+  // title, next → kicker.
+  const ranked = [...texts.filter((t) => t.visible), ...texts.filter((t) => !t.visible)];
+  const pick = (name: string, taken?: TextLayer): TextLayer | undefined => {
+    const rest = ranked.filter((t) => t !== taken);
+    return rest.find((t) => t.name === name) ?? rest[0];
+  };
+  const titleText = pick('Title');
+  const kickerText = pick('Kicker', titleText);
   const carried: Partial<Record<TextRole, string>> = {};
-  if (texts[0]) carried.title = texts[0].text;
+  if (titleText) carried.title = titleText.text;
   else if (doc.name && doc.name !== createEmptyProject().name) carried.title = doc.name;
-  if (texts[1]) carried.kicker = texts[1].text;
-  const used = Math.min(texts.length, (['title', 'kicker'] as const).filter((r) => template.items.some((i) => i.kind === 'text' && i.role === r)).length);
+  if (kickerText) carried.kicker = kickerText.text;
+  const hasRole = (r: TextRole) => template.items.some((i) => i.kind === 'text' && i.role === r);
+  const used = new Set([hasRole('title') ? titleText : undefined, hasRole('kicker') ? kickerText : undefined]);
   // Extra text stays (bottom-first) but hidden, like extra photos, so it can't clash with the design.
-  const keptTexts = texts.slice(used).reverse().map((l) => ({ ...l, visible: false }));
+  const keptTexts = texts.filter((t) => !used.has(t)).reverse().map((l) => ({ ...l, visible: false }));
 
   // Photos fill slots top-most first; extras keep their frames but are hidden, below the placed ones.
   const placed = images.slice(0, template.slots.length).map((l, i) => ({ ...l, visible: true, ...placeInSlot(l, doc.assets[l.assetId], template.slots[i]) }));

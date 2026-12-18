@@ -31,12 +31,12 @@ src/utils/exportCover.ts  Stage → exact N×N canvas → JPG/PNG under 4 MB. Te
 src/utils/cropMath.ts     Pure no-stretch crop math (normalized crop windows). Tested.
 src/utils/snapping.ts     Pure snap-to-canvas/safe-zone/object math. Tested.
 src/utils/layouts.ts      Photo-layout slots + placeInSlot (no-stretch, slot styles). Tested.
-src/utils/templates.ts    47 templates as data + buildTemplate; savedTemplates.ts = user templates (photos→slots, IDB). Tested.
+src/utils/templates.ts    92 templates as data + buildTemplate; savedTemplates.ts = user templates (photos→slots, IDB). Tested.
 src/utils/legibility.ts   WCAG contrast + 48px size grades; ReadabilityCheck hides `.text-glyph`. Tested.
 src/utils/drawing.ts      Pure stroke math: point thinning, stroke eraser, canvas→viewBox mapping. Tested.
 src/utils/textLayout.ts   Text measuring (off-stage Konva.Text); font size = % of canvas height.
 src/utils/storage.ts      IndexedDB: `sleevestack-project/kv` manifest + `sleevestack-assets/blobs`.
-src/utils/projectBundle.ts  `.sleeve` = zip { project.json, assets/<id> } via fflate. Tested.
+src/utils/projectBundle.ts  `.sleeve` = zip { project.json {doc?, templates?}, assets/<id> } via fflate. Tested.
 src/utils/projectSchema.ts  Strict validator for stored/imported JSON (untrusted input). Tested.
 src/hooks/useLocalPersistence.ts  Restore → debounced autosave, backup import/export, Clear Local Data.
 src/components/CanvasStage.tsx  Konva stage (pasteboard): `artwork` layer | `ui-chrome` layer.
@@ -73,7 +73,7 @@ src/hooks/useKeyboardShortcuts.ts  Global shortcuts (skips inputs and focused so
 8. **Exports:** exact square, sRGB canvas default, JPG quality steps 0.92→0.5 until ≤ 3.8 MB,
    PNG > 4 MB → warn + offer optimized JPG.
 9. Strict TS, no `any` (lint-enforced). Keep UI layout out of `utils/`.
-10. **One artwork layer.** Background, user layers and mood overlays (tint, grain) share the Konva
+10. **One artwork layer.** Background, user layers and mood overlays (tint, effects, grain) share the Konva
     layer named `artwork`; canvas blend modes only composite within one canvas.
 11. **Adjustments use native `ctx.filter`** inside the image sceneFunc (no node caching), so exports at
     any pixelRatio are adjusted at full resolution. Safari < 18 ignores them (renders unadjusted).
@@ -94,6 +94,6 @@ Shift while rotating = 15° steps · Alt while dragging = no snapping · B draw 
 - Phase 4 ✅ vector drawing layers (pen/marker/stroke eraser, mouse/pen/touch), README + screenshots.
 - Phase 5 ✅ phone layout < 900px (`App.tsx` compact shell: header menu, bottom sheets, tab bar),
   pinch-zoom/two-finger pan in `CanvasStage`, `(pointer: coarse)` touch sizing in `index.css`.
-- Phase 6 ✅ shapes, 47 templates + gallery, user-saved templates, readability check, StartScreen/sample art, HelpDialog.
+- Phase 6 ✅ shapes, 92 templates + gallery, photo/canvas effects, user-saved templates, readability check, StartScreen/sample art, HelpDialog.
   Template confetti/snow = one `DrawingLayer` with `decoration: true` (replaced by the next template).
 - Next: snapping during resize; bundled open-licence fonts.

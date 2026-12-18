@@ -9,6 +9,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useRef, useState } from "react";
+import { TEMPLATES } from "../utils/templates";
 import { TemplateFan } from "./TemplateFan";
 
 function Choice({
@@ -106,7 +107,7 @@ export function StartScreen({
           <Choice
             icon={LayoutTemplate}
             title="Browse templates"
-            text="47 designs, from polaroids to punk zines"
+            text={`${TEMPLATES.length} designs, from polaroids to podcasts`}
             onClick={onOpenTemplates}
           />
           <Choice

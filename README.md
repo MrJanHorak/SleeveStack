@@ -27,14 +27,21 @@ shortcut and touch gesture, and where your data lives.
 - **Text:** double-click to edit on the canvas. Size presets, letter spacing, line height,
   pill or strip backings and shadow. Fonts (including a handwritten style) are the ones already
   on your computer, so nothing is downloaded.
-- **Templates (new):** 47 complete designs in seven groups:
+- **Templates (new):** 92 complete designs in ten groups:
   - *Photo & film:* Polaroid, Polaroid Pile, Film Strip, Film Roll, Contact Sheet, Slide, Moodboard
   - *Bold type:* Big Type, Duotone, Magazine, Minimal, Retro Sunset
   - *Moods:* Chill, Hype, Rainy Day, Love, Sunshine, Dreamy, Nostalgia, Focus
   - *Aesthetics:* Y2K, Swiss Poster, Scrapbook, Risograph, Newspaper
   - *Music:* Mixtape, Neon Tape, J-Card, Vinyl, Record Sleeve, Picture Disc
-  - *Genres:* Hip-Hop, Punk Zine, Lo-fi, Synthwave, Jazz, Metal, Country, Pop, Techno, Classical
+  - *Genres:* Hip-Hop, Punk Zine, Lo-fi, Synthwave, Jazz, Metal, Country, Pop, Techno, Classical,
+    R&B, Soul, Reggae, K-pop, House/EDM, Indie Folk, Reggaeton, Blues, Alt Rock, Drum & Bass,
+    Ambient, Afrobeats, Gospel, Funk, Trap, Shoegaze
+  - *Decades:* 50s Diner, 60s Psychedelic, 60s Mod, 70s Groovy, Disco, 80s Memphis, VHS Tape,
+    90s Grunge, 90s Rave, 2000s Emo, Burned CD, 2010s Indie, Vaporwave
   - *Occasions:* Birthday, Wedding, Holiday, Halloween, New Year's Eve, Year in Review
+  - *Kids:* Crayon Doodles, Lullaby, Dino Stomp, Blast Off, Rainbow Fun, ABC Blocks, Under the Sea
+  - *Podcasts & books:* Podcast Show, Waveform, Two Hosts, True Crime, Daily Brief, Classic Novel,
+    Thriller, Romance, Fantasy
 
   Applying one keeps your photos (they drop into the template's frames), carries your title
   over, and leaves every layer editable. Extra photos and text are hidden, not deleted. One Undo
@@ -42,8 +49,9 @@ shortcut and touch gesture, and where your data lives.
 - **Your own templates (new):** made a look you want for a whole series of playlists? Open
   **Templates → Save as template**. It keeps the background, mood, text, shapes and drawings;
   each visible photo becomes a frame. For the next playlist, pick it under **My templates**, add
-  new photos (they drop into the frames) and change the title. Saved templates hold no photos,
-  stay in this browser, and are not included in `.sleeve` backups.
+  new photos (they drop into the frames) and change the title. Saved templates hold no photos and
+  stay in this browser; take them along with **Save backup** (tick *Include my saved templates*) or
+  **My templates → Export all**, which saves a small templates-only `.sleeve` file to share.
 - **Shapes (new):** rectangles, ellipses and lines with fill, outline, dashes, rounded corners
   and a drop shadow — for labels, badges, frames and dividers.
 - **Drawing:** press **B** or click **Draw** to doodle on a new transparent layer with a
@@ -52,6 +60,10 @@ shortcut and touch gesture, and where your data lives.
   your photos.
 - **Mood:** solid or gradient background, film grain, colour wash, and brightness/contrast/
   saturation/black & white for each photo.
+- **Effects (new):** per photo, sepia, hue shift, soft focus, glow and vignette. For the whole
+  cover, vignette, light leak (any colour, from any side), VHS scanlines, dust & scratches and
+  halftone dots. All export at full resolution. (Safari before version 18 skips the photo
+  adjustments and shows the photo unchanged.)
 - **Photo layouts:** 2×2, 3×3, Hero + 2 and Polaroid scatter (under **Templates**). They only
   arrange your photos. Photos snap into the slots, and empty slots show a dashed placeholder that
   never exports.
@@ -82,7 +94,8 @@ instead. Selection handles, guides and placeholders never appear in the exported
 - Your work **autosaves in this browser** (IndexedDB). Reloading the page brings it back
   exactly as you left it.
 - **Save backup** downloads a `.sleeve` file: a zip of your editable layers plus the original
-  images. **Open backup** restores it on any computer.
+  images, and optionally your saved templates. **Open backup** restores it on any computer and
+  adds any templates in it to **My templates** (ones you already have are skipped).
 - **More → Clear local data** deletes everything SleeveStack stored in this browser, saved
   templates included.
 - The production build includes a Content Security Policy that blocks requests to any other

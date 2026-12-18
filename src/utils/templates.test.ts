@@ -39,6 +39,18 @@ describe('templates', () => {
     }
   });
 
+  it('keeps title and kicker roles when switching between templates', () => {
+    const vhs = templateById('vhs-80s');
+    const shoe = templateById('shoegaze');
+    if (!vhs || !shoe) throw new Error('missing templates');
+    const doc = createEmptyProject();
+    const first = buildTemplate(vhs, { ...doc, layers: [createTextLayer({ text: 'Road Trip' })] }, fit);
+    const second = buildTemplate(shoe, { ...doc, layers: first.layers }, fit);
+    const shown = second.layers.filter((l): l is TextLayer => l.type === 'text' && l.visible);
+    expect(shown.find((l) => l.name === 'Title')?.text).toBe('Road Trip');
+    expect(shown.find((l) => l.name === 'Kicker')?.text).toBe('T-120 \u00b7 SP \u00b7 HI-FI STEREO');
+  });
+
   it('every template filled with photos still passes the strict validator', () => {
     for (const t of TEMPLATES) {
       const doc = docWith(t.slots.length);
