@@ -3,8 +3,10 @@
  * photo slots become soft gradient placeholders. Approximate by design — it's for choosing.
  */
 import { memo, useId, type CSSProperties } from 'react';
+import { linearGradientPoints } from '../utils/gradient';
+import { isOpenShape, shapePoints } from '../utils/shapeGeometry';
 import { createEmptyProject } from '../state/factories';
-import { LOGICAL_SIZE, type Adjustments, type CanvasEffects, type Layer, type LeakSide, type TextLayer } from '../types/project';
+import { LOGICAL_SIZE, type Adjustments, type CanvasEffects, type Gradient, type Layer, type ShapeLayer, type LeakSide, type TextLayer } from '../types/project';
 import { buildTemplate, estimateTextHeight, type Template } from '../utils/templates';
 
 const S = LOGICAL_SIZE;
@@ -55,6 +57,29 @@ function weight(t: TextLayer) {
   return t.fontStyle.includes('bold') ? 800 : 400;
 }
 
+interface Paint {
+  fill: string;
+  stroke: string;
+  strokeWidth: number;
+  strokeDasharray: string | undefined;
+  opacity: number;
+  transform: string;
+  style: CSSProperties;
+}
+
+/** Bounding-box gradient matching linearGradientPoints (close enough for a thumbnail). */
+function GradientDef({ id, from, g }: { id: string; from: string; g: Gradient }) {
+  const p = linearGradientPoints(1, 1, g.angle);
+  return (
+    <defs>
+      <linearGradient id={id} x1={p.start.x} y1={p.start.y} x2={p.end.x} y2={p.end.y}>
+        <stop offset="0" stopColor={from} />
+        <stop offset="1" stopColor={g.to} />
+      </linearGradient>
+    </defs>
+  );
+}
+
 function TextSvg({ t }: { t: TextLayer }) {
   const fs = t.fontSizePct * S;
   const lines = t.text.split('\n');
@@ -63,6 +88,7 @@ function TextSvg({ t }: { t: TextLayer }) {
   const x = t.align === 'left' ? t.x - t.width / 2 : t.align === 'right' ? t.x + t.width / 2 : t.x;
   return (
     <g transform={`rotate(${t.rotation} ${t.x} ${t.y})`} opacity={t.opacity}>
+      {t.gradient && <GradientDef id={`g-${t.id}`} from={t.color} g={t.gradient} />}
       <text
         x={x}
         fontFamily={t.fontFamily}
@@ -70,7 +96,7 @@ function TextSvg({ t }: { t: TextLayer }) {
         fontStyle={t.fontStyle.includes('italic') ? 'italic' : 'normal'}
         fontSize={fs}
         letterSpacing={t.letterSpacing}
-        fill={t.color}
+        fill={t.gradient ? `url(#g-${t.id})` : t.color}
         textAnchor={anchor}
       >
         {lines.map((line, i) => (
@@ -96,9 +122,10 @@ function LayerSvg({ l }: { l: Layer }) {
     );
   }
   if (l.type !== 'shape') return null;
-  const paint = {
-    fill: l.fillEnabled && l.shape !== 'line' ? l.fill : 'none',
-    stroke: l.stroke.width > 0 || l.shape === 'line' ? l.stroke.color : 'none',
+  const open = isOpenShape(l.shape);
+  const paint: Paint = {
+    fill: l.fillEnabled && !open ? (l.gradient ? `url(#g-${l.id})` : l.fill) : 'none',
+    stroke: l.stroke.width > 0 || open ? l.stroke.color : 'none',
     strokeWidth: l.stroke.width,
     strokeDasharray: l.dashed ? `${l.stroke.width * 1.6} ${l.stroke.width * 1.4}` : undefined,
     opacity: l.opacity,
@@ -108,6 +135,24 @@ function LayerSvg({ l }: { l: Layer }) {
       filter: l.shadow ? 'drop-shadow(0 18px 24px rgba(0,0,0,0.45))' : undefined,
     },
   };
+  const def = l.gradient && l.fillEnabled && !open ? <GradientDef id={`g-${l.id}`} from={l.fill} g={l.gradient} /> : null;
+  if (def) {
+    return (
+      <>
+        {def}
+        <ShapeBody l={l} paint={paint} open={open} />
+      </>
+    );
+  }
+  return <ShapeBody l={l} paint={paint} open={open} />;
+}
+
+function ShapeBody({ l, paint, open }: { l: ShapeLayer; paint: Paint; open: boolean }) {
+  const pts = shapePoints(l.shape, l.width, l.height, l.sides, l.depth);
+  if (pts) {
+    const t = `${paint.transform} translate(${l.x - l.width / 2} ${l.y - l.height / 2})`;
+    return open ? <polyline points={pts.join(' ')} {...paint} transform={t} strokeLinecap="round" strokeLinejoin="round" /> : <polygon points={pts.join(' ')} {...paint} transform={t} />;
+  }
   if (l.shape === 'ellipse') return <ellipse cx={l.x} cy={l.y} rx={l.width / 2} ry={l.height / 2} {...paint} />;
   if (l.shape === 'line') return <line x1={l.x - l.width / 2} x2={l.x + l.width / 2} y1={l.y} y2={l.y} {...paint} />;
   return <rect x={l.x - l.width / 2} y={l.y - l.height / 2} width={l.width} height={l.height} rx={l.cornerRadius} {...paint} />;

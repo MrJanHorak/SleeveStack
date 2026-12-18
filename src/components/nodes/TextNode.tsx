@@ -1,4 +1,5 @@
 import { memo, useMemo } from 'react';
+import { linearGradientPoints } from '../../utils/gradient';
 import { Group, Rect, Text } from 'react-konva';
 import type { TextLayer } from '../../types/project';
 import { backingPadding, fontSizePx, measureText } from '../../utils/textLayout';
@@ -71,7 +72,12 @@ export const TextNode = memo(function TextNode({ layer, handlers: h, editing }: 
         lineHeight={layer.lineHeight}
         align={layer.align}
         wrap="word"
-        fill={layer.color}
+        {...(layer.gradient
+          ? (() => {
+              const g = linearGradientPoints(w, hgt, layer.gradient.angle);
+              return { fillPriority: 'linear-gradient', fillLinearGradientStartPoint: g.start, fillLinearGradientEndPoint: g.end, fillLinearGradientColorStops: [0, layer.color, 1, layer.gradient.to] };
+            })()
+          : { fill: layer.color })}
         visible={!editing}
         globalCompositeOperation={layer.blendMode}
         shadowEnabled={layer.shadow}

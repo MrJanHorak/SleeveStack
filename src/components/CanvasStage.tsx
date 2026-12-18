@@ -14,7 +14,8 @@ import { Group, Layer as KLayer, Rect, Stage, Text as KText, Transformer } from 
 import { useEditor } from '../state/editorContext';
 import type { EditorState } from '../state/editorStore';
 import { LOGICAL_SIZE, type Background } from '../types/project';
-import { SAFE_ZONE_INSET, boxTargets, canvasTargets, computeSnap, mergeTargets, type Box, type Guide } from '../utils/snapping';
+import { linearGradientPoints } from '../utils/gradient';
+import { SAFE_ZONE_INSET, boxTargets, canvasTargets, computeSnap, mergeTargets, snapResize, type Box, type Guide } from '../utils/snapping';
 import { CROP_GHOST_NAME, CropOverlay } from './CropOverlay';
 import { ImageNode } from './nodes/ImageNode';
 import { MoodOverlay } from './nodes/MoodOverlay';
@@ -37,19 +38,9 @@ const CORNER_ANCHORS = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
 const ALL_ANCHORS = [...CORNER_ANCHORS, 'top-center', 'middle-left', 'middle-right', 'bottom-center'];
 const VIEW_PADDING = 48;
 
-function gradientPoints(angle: number): { start: { x: number; y: number }; end: { x: number; y: number } } {
-  const r = (angle * Math.PI) / 180;
-  const c = LOGICAL_SIZE / 2;
-  // Project to the square's half-diagonal so the gradient covers the corners.
-  const len = (Math.abs(Math.cos(r)) + Math.abs(Math.sin(r))) * c;
-  const dx = Math.cos(r) * len;
-  const dy = Math.sin(r) * len;
-  return { start: { x: c - dx, y: c - dy }, end: { x: c + dx, y: c + dy } };
-}
-
 function BackgroundRect({ bg }: { bg: Background }) {
   if (bg.kind === 'solid') return <Rect name="background" width={LOGICAL_SIZE} height={LOGICAL_SIZE} fill={bg.color} />;
-  const { start, end } = gradientPoints(bg.angle);
+  const { start, end } = linearGradientPoints(LOGICAL_SIZE, LOGICAL_SIZE, bg.angle);
   return (
     <Rect
       name="background"
@@ -155,6 +146,24 @@ export function CanvasStage({ stageRef }: { stageRef: RefObject<Konva.Stage | nu
 
   // Latest state for the stable, id-based node handlers below.
   const stateRef = useRef<EditorState>(state);
+  // Alt held = no snapping. boundBoxFunc gets no event, so track the key here.
+  const altRef = useRef(false);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      altRef.current = e.altKey;
+    };
+    const off = () => {
+      altRef.current = false;
+    };
+    window.addEventListener('keydown', key);
+    window.addEventListener('keyup', key);
+    window.addEventListener('blur', off);
+    return () => {
+      window.removeEventListener('keydown', key);
+      window.removeEventListener('keyup', key);
+      window.removeEventListener('blur', off);
+    };
+  }, []);
   useLayoutEffect(() => {
     stateRef.current = state;
   }, [state]);
@@ -307,6 +316,7 @@ export function CanvasStage({ stageRef }: { stageRef: RefObject<Konva.Stage | nu
         dispatch({ type: 'updateLayer', id, patch: { x: n.x(), y: n.y() }, commit: true });
       },
       onTransformEnd: (id, e) => {
+        setGuidesRef.current([]);
         const layer = find(id);
         if (!layer) return;
         const n = e.target;
@@ -417,7 +427,29 @@ export function CanvasStage({ stageRef }: { stageRef: RefObject<Konva.Stage | nu
                   rotateAnchorOffset={coarse ? 26 : 28}
                   boundBoxFunc={(oldBox, newBox) => {
                     const min = MIN_LOGICAL_SIZE * scale;
-                    return Math.abs(newBox.width) < min || Math.abs(newBox.height) < min ? oldBox : newBox;
+                    if (Math.abs(newBox.width) < min || Math.abs(newBox.height) < min) return oldBox;
+                    // Snap the dragged edges (unrotated layers only; Alt or the snapping toggle turns it off).
+                    const tr = transformerRef.current;
+                    const stage = tr?.getStage();
+                    const anchor = tr?.getActiveAnchor() ?? '';
+                    const { view: v, doc: d, selectedId: sel } = stateRef.current;
+                    const turned = Math.abs(Math.sin(newBox.rotation)) > 1e-3 || Math.cos(newBox.rotation) < 0;
+                    if (!stage || !v.snapping || altRef.current || !anchor || anchor === 'rotater' || turned) {
+                      setGuidesRef.current([]);
+                      return newBox;
+                    }
+                    const s = stage.scaleX();
+                    const others = d.layers
+                      .filter((l) => l.id !== sel && l.visible)
+                      .flatMap((l) => {
+                        const n = stage.findOne(`#${l.id}`);
+                        return n ? [logicalRect(n, stage)] : [];
+                      });
+                    const targets = mergeTargets(canvasTargets(LOGICAL_SIZE, v.showSafeZone), boxTargets(others));
+                    const logical = { x: (newBox.x - stage.x()) / s, y: (newBox.y - stage.y()) / s, width: newBox.width / s, height: newBox.height / s };
+                    const r = snapResize(logical, anchor, targets, SNAP_SCREEN_PX / s, v.keepRatio);
+                    setGuidesRef.current(r.guides);
+                    return { ...newBox, x: r.box.x * s + stage.x(), y: r.box.y * s + stage.y(), width: r.box.width * s, height: r.box.height * s };
                   }}
                 />
               </KLayer>

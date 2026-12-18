@@ -1,3 +1,4 @@
+import { FONT_SANS } from '../utils/fonts';
 import {
   DEFAULT_ADJUSTMENTS,
   DEFAULT_EFFECTS,
@@ -82,7 +83,7 @@ export function createTextLayer(partial: Partial<Omit<TextLayer, 'id' | 'type'>>
     blendMode: 'source-over',
     text: 'PLAYLIST',
     fontSizePct: 0.12,
-    fontFamily: 'Inter, "Helvetica Neue", Arial, system-ui, sans-serif',
+    fontFamily: FONT_SANS,
     fontStyle: 'bold',
     color: '#ffffff',
     align: 'center',

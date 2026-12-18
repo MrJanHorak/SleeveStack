@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DrawStroke } from '../types/project';
-import { MAX_POINTS_PER_STROKE, appendPoint, distToSegment, eraseAt, finalizePoints, strokeHit, toDrawingSpace, viewBoxScale } from './drawing';
+import { MAX_POINTS_PER_STROKE, appendPoint, distToSegment, eraseAt, finalizePoints, strokeHit, toDrawingSpace, viewBoxScale, recolorStrokes, setMaxStrokeWidth, strokeColors } from './drawing';
 
 const stroke = (points: number[], width = 10): DrawStroke => ({ tool: 'pen', color: '#ffffff', width, opacity: 1, points });
 
@@ -56,5 +56,19 @@ describe('drawing helpers', () => {
     const p = toDrawingSpace(rotated, 540, 340); // 200 px above centre → rotated -90° → left of centre
     expect(p.x).toBeCloseTo(340);
     expect(p.y).toBeCloseTo(540);
+  });
+});
+
+describe('ink edits', () => {
+  const st = (color: string, width: number) => ({ tool: 'pen' as const, color, width, opacity: 1, points: [0, 0, 1, 1] });
+  it('lists colours once, in first-use order', () => {
+    expect(strokeColors([st('#FF0000', 2), st('#00ff00', 2), st('#ff0000', 4)])).toEqual(['#ff0000', '#00ff00']);
+  });
+  it('recolours only matching strokes', () => {
+    const out = recolorStrokes([st('#FF0000', 2), st('#00ff00', 2)], '#ff0000', '#123456');
+    expect(out.map((s) => s.color)).toEqual(['#123456', '#00ff00']);
+  });
+  it('scales widths proportionally to a new maximum', () => {
+    expect(setMaxStrokeWidth([st('#000', 2), st('#000', 8)], 16).map((s) => s.width)).toEqual([4, 16]);
   });
 });

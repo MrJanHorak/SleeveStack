@@ -63,3 +63,54 @@ export function computeSnap(moving: Box, targets: SnapTargets, threshold: number
   if (h) guides.push({ orientation: 'h', pos: h.pos });
   return { dx: v?.delta ?? 0, dy: h?.delta ?? 0, guides };
 }
+
+/**
+ * Snap the edges a resize handle moves (`anchor` = Konva anchor name, e.g. 'top-left',
+ * 'middle-right') to the nearest targets. With `keepRatio`, only the closer axis snaps and the
+ * other side follows the aspect ratio, pinned at the opposite corner.
+ */
+export function snapResize(box: Box, anchor: string, targets: SnapTargets, threshold: number, keepRatio: boolean): { box: Box; guides: Guide[] } {
+  const left = anchor.includes('left');
+  const right = anchor.includes('right');
+  const top = anchor.includes('top');
+  const bottom = anchor.includes('bottom');
+  const xEdge = left ? box.x : right ? box.x + box.width : null;
+  const yEdge = top ? box.y : bottom ? box.y + box.height : null;
+  let v = xEdge === null ? null : bestOnAxis([xEdge], targets.v, threshold);
+  let h = yEdge === null ? null : bestOnAxis([yEdge], targets.h, threshold);
+  const corner = xEdge !== null && yEdge !== null;
+  if (keepRatio && corner && v && h) {
+    if (Math.abs(v.delta) <= Math.abs(h.delta)) h = null;
+    else v = null;
+  }
+  if (!v && !h) return { box, guides: [] };
+  let { x, y, width, height } = box;
+  const ratio = box.width / box.height;
+  if (v) {
+    if (left) {
+      x += v.delta;
+      width -= v.delta;
+    } else width += v.delta;
+  }
+  if (h) {
+    if (top) {
+      y += h.delta;
+      height -= h.delta;
+    } else height += h.delta;
+  }
+  if (keepRatio && corner) {
+    if (v) {
+      const nh = width / ratio;
+      if (top) y += height - nh;
+      height = nh;
+    } else {
+      const nw = height * ratio;
+      if (left) x += width - nw;
+      width = nw;
+    }
+  }
+  const guides: Guide[] = [];
+  if (v) guides.push({ orientation: 'v', pos: v.pos });
+  if (h) guides.push({ orientation: 'h', pos: h.pos });
+  return { box: { x, y, width, height }, guides };
+}

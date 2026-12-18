@@ -1,15 +1,22 @@
 import { memo } from 'react';
 import { Ellipse, Group, Line, Rect } from 'react-konva';
 import type { ShapeLayer } from '../../types/project';
+import { isOpenShape, shapePoints } from '../../utils/shapeGeometry';
+import { linearGradientPoints } from '../../utils/gradient';
 import type { NodeHandlers } from './types';
 
-/** Rect / ellipse / horizontal line filling the layer frame. */
+/** Rect / ellipse / line / point shapes (star, heart, polygon, wave, arc) filling the layer frame. */
 export const ShapeNode = memo(function ShapeNode({ layer, handlers: h }: { layer: ShapeLayer; handlers: NodeHandlers }) {
   const { width: w, height: hgt, stroke } = layer;
   const dash = layer.dashed ? [Math.max(2, stroke.width) * 1.6, Math.max(2, stroke.width) * 1.4] : undefined;
+  const pts = shapePoints(layer.shape, w, hgt, layer.sides, layer.depth);
+  const open = isOpenShape(layer.shape);
+  const grad = layer.gradient && layer.fillEnabled && !open ? layer.gradient : null;
+  const gp = grad ? linearGradientPoints(w, hgt, grad.angle) : null;
   const paint = {
-    fill: layer.fillEnabled ? layer.fill : undefined,
+    fill: layer.fillEnabled && !grad ? layer.fill : undefined,
     fillEnabled: layer.fillEnabled,
+    ...(grad && gp ? { fillPriority: 'linear-gradient', fillLinearGradientStartPoint: gp.start, fillLinearGradientEndPoint: gp.end, fillLinearGradientColorStops: [0, layer.fill, 1, grad.to] } : {}),
     stroke: stroke.width > 0 ? stroke.color : undefined,
     strokeWidth: stroke.width,
     strokeEnabled: stroke.width > 0,
@@ -44,7 +51,23 @@ export const ShapeNode = memo(function ShapeNode({ layer, handlers: h }: { layer
       onTransformEnd={(e) => h.onTransformEnd(layer.id, e)}
     >
       {layer.shape === 'rect' && <Rect width={w} height={hgt} cornerRadius={Math.min(layer.cornerRadius, w / 2, hgt / 2)} {...paint} />}
-      {layer.shape === 'ellipse' && <Ellipse x={w / 2} y={hgt / 2} radiusX={w / 2} radiusY={hgt / 2} {...paint} />}
+      {layer.shape === 'ellipse' && (
+        <Ellipse
+          x={w / 2}
+          y={hgt / 2}
+          radiusX={w / 2}
+          radiusY={hgt / 2}
+          {...paint}
+          {...(gp ? { fillLinearGradientStartPoint: { x: gp.start.x - w / 2, y: gp.start.y - hgt / 2 }, fillLinearGradientEndPoint: { x: gp.end.x - w / 2, y: gp.end.y - hgt / 2 } } : {})}
+        />
+      )}
+      {pts && !open && <Line points={pts} closed lineJoin={layer.shape === 'star' || layer.shape === 'polygon' ? 'miter' : 'round'} {...paint} />}
+      {pts && open && (
+        <>
+          <Rect width={w} height={hgt} fill="transparent" />
+          <Line points={pts} lineCap={layer.dashed ? 'butt' : 'round'} lineJoin="round" {...paint} fill={undefined} fillEnabled={false} stroke={stroke.color} strokeEnabled />
+        </>
+      )}
       {layer.shape === 'line' && (
         <>
           {/* Thin lines are hard to grab: a transparent full-frame hit area. */}

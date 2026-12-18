@@ -54,7 +54,8 @@ export function measureReadability(stage: Konva.Stage, texts: readonly TextLayer
       const n = (x1 - x0) * (y1 - y0);
       bg = luminances(ctx.getImageData(x0, y0, x1 - x0, y1 - y0).data, Math.max(1, Math.floor(n / MAX_SAMPLES)));
     }
-    const contrast = textContrast(t.color, bg);
+    // A gradient is only as readable as its weaker end.
+    const contrast = Math.min(textContrast(t.color, bg), t.gradient ? textContrast(t.gradient.to, bg) : Infinity);
     const px48 = sizeAt(t.fontSizePct);
     return {
       id: t.id,

@@ -29,12 +29,12 @@ src/state/assetCache.ts   Runtime Map<assetId, {blob, ImageBitmap, thumbUrl}>. N
 src/utils/imageLoader.ts  File → EXIF-oriented ImageBitmap (long edge ≤ 4096) + thumbnail.
 src/utils/exportCover.ts  Stage → exact N×N canvas → JPG/PNG under 4 MB. Tested.
 src/utils/cropMath.ts     Pure no-stretch crop math (normalized crop windows). Tested.
-src/utils/snapping.ts     Pure snap-to-canvas/safe-zone/object math. Tested.
+src/utils/snapping.ts     Pure snap math (move + resize edges). shapeGeometry.ts = stamp points; gradient.ts. Tested.
 src/utils/layouts.ts      Photo-layout slots + placeInSlot (no-stretch, slot styles). Tested.
 src/utils/templates.ts    111 templates as data + buildTemplate; savedTemplates.ts = user templates (photos→slots, IDB). Tested.
 src/utils/legibility.ts   WCAG contrast + 48px size grades; ReadabilityCheck hides `.text-glyph`. Tested.
-src/utils/drawing.ts      Pure stroke math: point thinning, stroke eraser, canvas→viewBox mapping. Tested.
-src/utils/textLayout.ts   Text measuring (off-stage Konva.Text); font size = % of canvas height.
+src/utils/drawing.ts      Pure stroke math: thinning, eraser, viewBox mapping, ink recolour/width. Tested.
+src/utils/textLayout.ts   Text measuring; font size = % of canvas height. fonts.ts stacks; bundledFonts.ts preloads OFL fonts.
 src/utils/storage.ts      IndexedDB: `sleevestack-project/kv` manifest + `sleevestack-assets/blobs`.
 src/utils/projectBundle.ts  `.sleeve` = zip { project.json {doc?, templates?}, assets/<id> } via fflate. Tested.
 src/utils/projectSchema.ts  Strict validator for stored/imported JSON (untrusted input). Tested.
@@ -51,7 +51,7 @@ src/hooks/useKeyboardShortcuts.ts  Global shortcuts (skips inputs and focused so
 ```
 
 ## Invariants (do not break)
-1. **Zero network.** No fetch/XHR/beacons/CDN fonts/analytics. User images never leave the device.
+1. **Zero network.** No fetch/XHR/beacons/CDN fonts/analytics (fonts are bundled @fontsource files). Images stay local.
    Production CSP is injected in `vite.config.ts` (`connect-src 'self' blob: data:`).
 2. **No image bytes in state.** Doc + history hold JSON only; Blobs live in `assetCache` and (later) IndexedDB.
    Never put base64/data URLs into the doc, history, or localStorage.
@@ -94,6 +94,6 @@ Shift while rotating = 15° steps · Alt while dragging = no snapping · B draw 
 - Phase 4 ✅ vector drawing layers (pen/marker/stroke eraser, mouse/pen/touch), README + screenshots.
 - Phase 5 ✅ phone layout < 900px (`App.tsx` compact shell: header menu, bottom sheets, tab bar),
   pinch-zoom/two-finger pan in `CanvasStage`, `(pointer: coarse)` touch sizing in `index.css`.
-- Phase 6 ✅ shapes, 111 templates + gallery, photo/canvas effects, user-saved templates, readability check, StartScreen/sample art, HelpDialog.
+- Phase 6 ✅ shapes + stamps/gradients, bundled fonts, resize snapping, 111 templates + gallery, photo/canvas effects, user-saved templates, readability check, StartScreen/sample art, HelpDialog.
   Template confetti/snow = one `DrawingLayer` with `decoration: true` (replaced by the next template).
-- Next: snapping during resize; bundled open-licence fonts.
+- Next: multi-select + align/distribute; batch series export.

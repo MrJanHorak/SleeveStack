@@ -4,6 +4,7 @@
  * unknown keys are dropped, and ids are restricted to a safe charset.
  */
 import { createEmptyProject } from '../state/factories';
+import { migrateFontFamily } from './fonts';
 import { MAX_POINTS_PER_STROKE, MAX_STROKES, MAX_TOTAL_POINTS } from './drawing';
 import {
   type Adjustments,
@@ -22,6 +23,7 @@ import {
   type Layer,
   type LayerBase,
   type Project,
+  type Gradient,
   type ShapeKind,
   type ShapeLayer,
   type TextBacking,
@@ -69,7 +71,7 @@ const BLENDS = BLEND_MODES.map((b) => b.value) as readonly BlendMode[];
 const BACKINGS: readonly TextBacking[] = ['none', 'dark-pill', 'light-pill', 'dark-strip', 'light-strip'];
 const BRUSH_TOOLS: readonly BrushTool[] = ['pen', 'marker'];
 const LEAK_SIDES: readonly LeakSide[] = ['left', 'right', 'top', 'bottom'];
-const SHAPE_KINDS: readonly ShapeKind[] = ['rect', 'ellipse', 'line'];
+const SHAPE_KINDS: readonly ShapeKind[] = ['rect', 'ellipse', 'line', 'star', 'heart', 'polygon', 'wave', 'arc'];
 const FONT_STYLES: readonly TextLayer['fontStyle'][] = ['normal', 'bold', 'italic', 'italic bold'];
 
 function parseBase(o: Obj, i: number): LayerBase {
@@ -160,9 +162,10 @@ function parseLayer(v: unknown, i: number): Layer {
       type: 'text',
       text: str(o.text, `${w}.text`, 5000),
       fontSizePct: num(o.fontSizePct, `${w}.fontSizePct`, 0.005, 1),
-      fontFamily: str(o.fontFamily, `${w}.fontFamily`, 300).replace(/[;{}<>]/g, ''),
+      fontFamily: migrateFontFamily(str(o.fontFamily, `${w}.fontFamily`, 300).replace(/[;{}<>]/g, '')),
       fontStyle: oneOf(o.fontStyle, FONT_STYLES, `${w}.fontStyle`),
       color: color(o.color, `${w}.color`),
+      ...(o.gradient === undefined || o.gradient === null ? {} : { gradient: parseGradient(o.gradient, `${w}.gradient`) }),
       align: oneOf(o.align, ['left', 'center', 'right'] as const, `${w}.align`),
       letterSpacing: num(o.letterSpacing, `${w}.letterSpacing`, -100, 500),
       lineHeight: num(o.lineHeight, `${w}.lineHeight`, 0.5, 4),
@@ -212,10 +215,18 @@ function parseLayer(v: unknown, i: number): Layer {
       cornerRadius: num(o.cornerRadius, `${w}.cornerRadius`, 0),
       // Added after the first shape release: absent = no shadow.
       shadow: o.shadow === undefined ? false : bool(o.shadow, `${w}.shadow`),
+      ...(o.sides === undefined ? {} : { sides: Math.round(num(o.sides, `${w}.sides`, 1, 12)) }),
+      ...(o.depth === undefined ? {} : { depth: num(o.depth, `${w}.depth`, 0, 1) }),
+      ...(o.gradient === undefined || o.gradient === null ? {} : { gradient: parseGradient(o.gradient, `${w}.gradient`) }),
     };
     return layer;
   }
   return fail(`layers[${i}].type is not supported`);
+}
+
+function parseGradient(v: unknown, what: string): Gradient {
+  const o = obj(v, what);
+  return { to: color(o.to, `${what}.to`), angle: num(o.angle, `${what}.angle`, 0, 360) };
 }
 
 function parseBackground(v: unknown): Background {

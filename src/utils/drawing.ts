@@ -73,3 +73,22 @@ export function toDrawingSpace(
   const ly = dx * Math.sin(r) + dy * Math.cos(r) + layer.height / 2;
   return { x: (lx * layer.viewBox.width) / layer.width, y: (ly * layer.viewBox.height) / layer.height };
 }
+
+/** Distinct ink colours in a drawing, in order of first use (lower-cased, at most `max`). */
+export function strokeColors(strokes: readonly DrawStroke[], max = 6): string[] {
+  return [...new Set(strokes.map((s) => s.color.toLowerCase()))].slice(0, max);
+}
+
+/** Repaint every stroke of colour `from` (case-insensitive) with `to`. */
+export function recolorStrokes(strokes: readonly DrawStroke[], from: string, to: string): DrawStroke[] {
+  const f = from.toLowerCase();
+  return strokes.map((s) => (s.color.toLowerCase() === f ? { ...s, color: to } : s));
+}
+
+/** Scale all stroke widths so the widest becomes `maxWidth`, keeping their proportions. */
+export function setMaxStrokeWidth(strokes: readonly DrawStroke[], maxWidth: number): DrawStroke[] {
+  const current = Math.max(0, ...strokes.map((s) => s.width));
+  if (!current || maxWidth <= 0) return [...strokes];
+  const k = maxWidth / current;
+  return strokes.map((s) => ({ ...s, width: Math.max(0.5, s.width * k) }));
+}

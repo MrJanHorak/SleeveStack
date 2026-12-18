@@ -25,8 +25,10 @@ shortcut and touch gesture, and where your data lives.
 - **Crop without stretching:** double-click a photo (or press Enter), drag to pan, and
   scroll to zoom. Fit/Fill/Center are one click each.
 - **Text:** double-click to edit on the canvas. Size presets, letter spacing, line height,
-  pill or strip backings and shadow. Fonts (including a handwritten style) are the ones already
-  on your computer, so nothing is downloaded.
+  pill or strip backings, shadow, and an optional two-colour gradient. Six open-licence fonts
+  (Inter, Archivo Black, Anton, Lora, JetBrains Mono and the handwritten Kalam, all SIL OFL 1.1)
+  ship inside the app, so a design looks the same on every device and no font is ever fetched
+  from another server.
 - **Templates (new):** 111 complete designs in fourteen groups:
   - *Photo & film:* Polaroid, Polaroid Pile, Film Strip, Film Roll, Contact Sheet, Slide, Moodboard
   - *Bold type:* Big Type, Duotone, Magazine, Minimal, Retro Sunset
@@ -56,12 +58,15 @@ shortcut and touch gesture, and where your data lives.
   new photos (they drop into the frames) and change the title. Saved templates hold no photos and
   stay in this browser; take them along with **Save backup** (tick *Include my saved templates*) or
   **My templates → Export all**, which saves a small templates-only `.sleeve` file to share.
-- **Shapes (new):** rectangles, ellipses and lines with fill, outline, dashes, rounded corners
-  and a drop shadow — for labels, badges, frames and dividers.
+- **Shapes (new):** rectangle, ellipse, line, star, heart, polygon, wave and arc stamps with
+  fill or gradient fill, outline, dashes, rounded corners and a drop shadow. Stars have adjustable
+  points and depth, polygons their sides, waves their count and arcs their sweep. They are
+  vectors, so they stay sharp at any size.
 - **Drawing:** press **B** or click **Draw** to doodle on a new transparent layer with a
   pen, marker or eraser. Works with a mouse, pen or touch. Strokes are vectors, so a drawing can
-  be moved, resized and rotated like any other layer without blurring. Drawing never changes
-  your photos.
+  be moved, resized and rotated like any other layer without blurring. Select a finished drawing
+  (your own or a template's doodles) to change its ink colours or line width in one go. Drawing
+  never changes your photos.
 - **Mood:** solid or gradient background, film grain, colour wash, and brightness/contrast/
   saturation/black & white for each photo.
 - **Effects (new):** per photo, sepia, hue shift, soft focus, glow and vignette. For the whole
@@ -76,7 +81,7 @@ shortcut and touch gesture, and where your data lives.
 - **Readability check (new):** for each text layer, the worst-case contrast against what's behind
   it and how tall it is in the 48 px library row, with a tip when it won't read.
 - **Snapping and guides:** snap to the centre, the edges, an optional safe zone and other
-  layers. Hold Alt to drag freely.
+  layers, both while moving and while resizing. Hold Alt to drag or resize freely.
 - **Undo/redo** for every change (Ctrl+Z / Ctrl+Shift+Z).
 
 ![The template gallery's Music tab: Mixtape, Vinyl, Neon Tape, J-Card, Record Sleeve and Picture Disc](docs/screenshots/templates.jpg)

@@ -101,6 +101,8 @@ export interface TextLayer extends LayerBase {
   fontFamily: string;
   fontStyle: 'normal' | 'bold' | 'italic' | 'italic bold';
   color: string;
+  /** Gradient from `color` to `gradient.to` across the text frame (absent = solid). */
+  gradient?: Gradient;
   align: TextAlign;
   /** Logical px. */
   letterSpacing: number;
@@ -135,7 +137,14 @@ export interface DrawingLayer extends LayerBase {
   decoration?: boolean;
 }
 
-export type ShapeKind = 'rect' | 'ellipse' | 'line';
+/** Second colour + direction of a linear gradient fill (the first colour is the layer's own fill/colour). */
+export interface Gradient {
+  to: string;
+  /** degrees, 0 = left→right, 90 = top→bottom */
+  angle: number;
+}
+
+export type ShapeKind = 'rect' | 'ellipse' | 'line' | 'star' | 'heart' | 'polygon' | 'wave' | 'arc';
 
 /**
  * Simple vector shape filling its frame. A `line` runs horizontally through the frame's centre
@@ -153,6 +162,12 @@ export interface ShapeLayer extends LayerBase {
   cornerRadius: number;
   /** Soft drop shadow (e.g. a polaroid card lifting off the background). */
   shadow: boolean;
+  /** Star points / polygon sides / wave count (see shapeGeometry; absent = kind default). */
+  sides?: number;
+  /** Star inner radius ratio / arc sweep fraction (absent = kind default). */
+  depth?: number;
+  /** Gradient fill from `fill` to `gradient.to` (closed shapes; absent = solid). */
+  gradient?: Gradient;
 }
 
 export type Layer = ImageLayer | TextLayer | DrawingLayer | ShapeLayer;
